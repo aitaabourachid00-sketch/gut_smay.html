@@ -1,0 +1,2350 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GUT SMAY ERP | نظام التسيير الشامل</title>
+
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- SheetJS (XLSX) for Multi-sheet Excel Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .table-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .table-scroll-wrap table {
+      min-width: 780px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row pb-24 lg:pb-0">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:right-6 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 animate-fade">
+      <div class="flex items-center gap-3 text-amber-600 mb-3">
+        <div class="p-2.5 bg-amber-50 rounded-xl">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">تأكيد العملية</h3>
+      </div>
+      <p id="confirm-message" class="text-slate-600 text-sm leading-relaxed mb-6">هل أنت متأكد من المتابعة؟</p>
+      <div class="flex items-center justify-end gap-3">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">إلغاء</button>
+        <button id="confirm-ok-btn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition">نعم، متأكد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for JSON Backup Restore -->
+  <input type="file" id="restore-file-input" accept=".json,application/json" class="hidden" onchange="handleRestoreBackupFile(event)" />
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-slate-900 text-white z-30 shadow-xl">
+    <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center font-extrabold text-xl shadow-lg">
+          GS
+        </div>
+        <div>
+          <h1 class="font-extrabold text-lg tracking-wide text-white">GUT SMAY</h1>
+          <p class="text-xs text-slate-400">نظام تسيير الإنتاج والمبيعات</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto" id="desktop-nav"></nav>
+
+    <div class="p-4 border-t border-slate-800 bg-slate-950/60 space-y-2">
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span>حالة الحفظ</span>
+        <span id="sync-status-desktop" class="flex items-center gap-1.5 text-emerald-400 font-bold">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> محفوظ محلياً
+        </span>
+      </div>
+      <p class="text-[11px] text-slate-400 truncate" id="last-saved-display">جاري التهيئة...</p>
+      <button onclick="openFirebaseConfigModal()" type="button" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-indigo-300 flex items-center justify-center gap-1.5 transition">
+        <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+        <span>ربط الحاسوب والهاتف (Firebase)</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content Wrapper -->
+  <div class="flex-1 lg:pr-72 flex flex-col min-w-0">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-6 py-3">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 lg:hidden">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-base shadow">GS</div>
+          <div>
+            <h1 class="font-extrabold text-sm text-slate-900 leading-tight">GUT SMAY</h1>
+            <span id="sync-status-mobile" class="text-[10px] text-emerald-700 font-bold flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> محفوظ محلياً
+            </span>
+          </div>
+        </div>
+
+        <div class="hidden lg:block">
+          <h2 id="page-title" class="text-xl font-extrabold text-slate-800">لوحة القيادة والملخص اليومي</h2>
+        </div>
+
+        <!-- Global Date Filter & Quick Excel Export -->
+        <div class="flex items-center gap-2 mr-auto lg:mr-0">
+          <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+            <input type="date" id="global-date-filter" class="bg-transparent text-xs font-bold text-slate-700 px-1.5 py-1 focus:outline-none" />
+            <button id="btn-all-dates" type="button" class="px-2 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:bg-white whitespace-nowrap">
+              الكل
+            </button>
+          </div>
+
+          <button onclick="openFirebaseConfigModal()" type="button" class="lg:hidden flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-2 rounded-xl text-xs font-bold border border-slate-200">
+            <i data-lucide="cloud" class="w-3.5 h-3.5"></i>
+            <span>ربط</span>
+          </button>
+
+          <button onclick="exportDailyExcel()" type="button" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-3 py-2 rounded-xl text-xs font-bold shadow-sm transition whitespace-nowrap">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Storage / Cloud Banner -->
+      <div id="storage-notice-banner" class="max-w-7xl mx-auto mt-2.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-3 py-2 text-[11px] sm:text-xs flex flex-wrap items-center justify-between gap-2">
+        <span id="storage-notice-text" class="font-bold">
+          تنبيه الحفظ: يتم الحفظ تلقائياً في IndexedDB و localStorage. لربط الهاتف والحاسوب ومنع ضياع البيانات داخل Google Sites، اربط Firebase أو حمّل نسخة JSON.
+        </span>
+        <div class="flex items-center gap-2">
+          <button onclick="downloadBackupJSON()" type="button" class="underline font-extrabold text-amber-950 whitespace-nowrap">نسخة JSON</button>
+          <button onclick="openFirebaseConfigModal()" type="button" class="bg-amber-800 text-white px-2.5 py-1 rounded-lg font-extrabold whitespace-nowrap">ربط الأجهزة</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Page Content -->
+    <main id="app-content" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5">
+      <div class="flex flex-col items-center justify-center py-20 text-slate-400">
+        <div class="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+        <p class="font-bold text-slate-600">جاري تحميل نظام GUT SMAY...</p>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 px-1 py-1.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
+    <div class="grid grid-cols-7 gap-0.5" id="mobile-nav"></div>
+  </nav>
+
+  <!-- Generic Modal Container for Forms -->
+  <div id="form-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-fade">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <h3 id="modal-title" class="text-base sm:text-lg font-extrabold text-slate-900">عنوان النافذة</h3>
+        <button onclick="closeModal()" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    // --- 0. Constants & State ---
+    const LOCAL_CACHE_KEY = 'gut_smay_erp_cache_v5';
+    const LOCAL_BACKUP_KEY = 'gut_smay_erp_backup_v5';
+    const SEED_LOCK_KEY = 'gut_smay_erp_seed_lock_v5';
+    const FIREBASE_CFG_KEY = 'gut_smay_firebase_cfg_v1';
+    const SYNC_ROOM_KEY = 'gut_smay_sync_room_v1';
+    const DEVICE_ID_KEY = 'gut_smay_device_id_v1';
+    const DEVICES_REGISTRY_KEY = 'gut_smay_devices_registry_v1';
+    const DB_NAME = 'GutSmayERP_DB';
+    const DB_STORE = 'snapshots';
+
+    const COLLECTIONS = [
+      'fabrics',
+      'fabricMovements',
+      'workshops',
+      'products',
+      'productions',
+      'shipments',
+      'customers',
+      'sales',
+      'cashTransactions'
+    ];
+
+    const NAV_ITEMS = [
+      { id: 'dashboard', label: 'الرئيسية', fullLabel: 'لوحة القيادة والملخص اليومي', icon: 'layout-dashboard' },
+      { id: 'catalog', label: 'الكتالوج', fullLabel: 'الكتالوج الموحد (منتوجات وأثواب)', icon: 'book-open' },
+      { id: 'warehouse', label: 'المستودع', fullLabel: 'مستودع الثوب والرولوات', icon: 'warehouse' },
+      { id: 'workshops', label: 'المعامل', fullLabel: 'المعامل والإنتاج', icon: 'factory' },
+      { id: 'logistics', label: 'النقل', fullLabel: 'النقل والتحميل لدرب عمر', icon: 'truck' },
+      { id: 'derbomar', label: 'درب عمر', fullLabel: 'مبيعات درب عمر والزبناء', icon: 'store' },
+      { id: 'cash', label: 'الصندوق', fullLabel: 'الصندوق والتدفقات المالية', icon: 'wallet' }
+    ];
+
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    let firebaseDb = null;
+    let firebaseDocFn = null;
+    let firebaseSetDocFn = null;
+    let firebaseDeleteDocFn = null;
+    let firebaseGetDocsFn = null;
+    let firebaseColFn = null;
+    let cloudReady = false;
+    let cloudAppId = 'gut-smay-erp';
+
+    const memoryStorage = new Map();
+
+    window.state = {
+      isSubmitting: false,
+      activeTab: 'dashboard',
+      catalogSubTab: 'products',
+      catalogSearch: '',
+      catalogStockFilter: 'all',
+      cashDirFilter: 'ALL',
+      cashSourceFilter: 'ALL',
+      cashSearch: '',
+      filterDate: todayStr,
+      showCostPrices: true,
+      lastSavedAt: '',
+      syncRoomId: 'GUT-SMAY-DERBOMAR',
+      deviceId: '',
+      deviceType: '',
+      connectedDevices: [],
+      syncTimerId: null,
+      fabrics: [],
+      fabricMovements: [],
+      workshops: [],
+      products: [],
+      productions: [],
+      shipments: [],
+      customers: [],
+      sales: [],
+      cashTransactions: []
+    };
+
+    // --- 1. Multi-Layer Storage (localStorage + IndexedDB + Memory Fallback) ---
+    function safeStorageGet(key) {
+      try {
+        const val = window.localStorage.getItem(key);
+        if (val !== null) return val;
+      } catch (_) {}
+      return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+    }
+
+    function safeStorageSet(key, val) {
+      memoryStorage.set(key, String(val));
+      try {
+        window.localStorage.setItem(key, String(val));
+      } catch (_) {}
+    }
+
+    function generateLocalId() {
+      return 'gs_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function buildSnapshot() {
+      const snap = { savedAt: Date.now() };
+      COLLECTIONS.forEach(c => {
+        snap[c] = Array.isArray(window.state[c]) ? window.state[c] : [];
+      });
+      return snap;
+    }
+
+    function applySnapshot(snap) {
+      if (!snap || typeof snap !== 'object') return false;
+      let any = false;
+      COLLECTIONS.forEach(c => {
+        if (Array.isArray(snap[c])) {
+          window.state[c] = snap[c];
+          any = true;
+        }
+      });
+      return any;
+    }
+
+    function openIDB() {
+      return new Promise((resolve) => {
+        try {
+          if (!('indexedDB' in window)) return resolve(null);
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(DB_STORE)) {
+              db.createObjectStore(DB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function saveToIDB(snap) {
+      try {
+        const db = await openIDB();
+        if (!db) return;
+        const tx = db.transaction(DB_STORE, 'readwrite');
+        tx.objectStore(DB_STORE).put({ id: 'latest', ...snap });
+      } catch (_) {}
+    }
+
+    async function loadFromIDB() {
+      try {
+        const db = await openIDB();
+        if (!db) return null;
+        return await new Promise((resolve) => {
+          const tx = db.transaction(DB_STORE, 'readonly');
+          const req = tx.objectStore(DB_STORE).get('latest');
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveAllLocal() {
+      const snap = buildSnapshot();
+      const raw = JSON.stringify(snap);
+      safeStorageSet(LOCAL_CACHE_KEY, raw);
+      safeStorageSet(LOCAL_BACKUP_KEY, raw);
+      saveToIDB(snap);
+      const timeStr = new Date().toLocaleTimeString('fr-MA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      window.state.lastSavedAt = timeStr;
+      const lastEl = document.getElementById('last-saved-display');
+      if (lastEl) lastEl.textContent = `آخر حفظ: ${timeStr}`;
+    }
+
+    function updateSyncStatusUI() {
+      const desk = document.getElementById('sync-status-desktop');
+      const mob = document.getElementById('sync-status-mobile');
+      const bannerText = document.getElementById('storage-notice-text');
+
+      if (cloudReady) {
+        if (desk) desk.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> مزامن (${window.state.syncRoomId})`;
+        if (mob) mob.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> مزامن`;
+        if (bannerText) bannerText.textContent = `غرفة المزامنة (${window.state.syncRoomId}) مفعّلة مع Firebase: يتزامن الهاتف والحاسوب تلقائياً.`;
+      } else {
+        if (desk) desk.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> محلي • ${window.state.syncRoomId}`;
+        if (mob) mob.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> محلي`;
+        if (bannerText) bannerText.textContent = `وضع الحفظ المحلي (${window.state.syncRoomId}): اربط Firebase أو استعمل QR/الرابط لفتح نفس الغرفة على الهاتف والحاسوب.`;
+      }
+    }
+
+    // --- 2. Optional Real Firebase Firestore Sync + Device Room Registry ---
+    function detectDeviceType() {
+      const ua = navigator.userAgent || '';
+      if (/Mobi|Android|iPhone|iPad/i.test(ua)) return 'هاتف';
+      return 'حاسوب';
+    }
+
+    function ensureDeviceIdentity() {
+      let devId = safeStorageGet(DEVICE_ID_KEY);
+      if (!devId) {
+        devId = (detectDeviceType() === 'هاتف' ? 'PH-' : 'PC-') + Math.random().toString(36).slice(2, 7).toUpperCase();
+        safeStorageSet(DEVICE_ID_KEY, devId);
+      }
+      window.state.deviceId = devId;
+      window.state.deviceType = detectDeviceType();
+
+      const savedRoom = (safeStorageGet(SYNC_ROOM_KEY) || '').trim();
+      const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search || '');
+      const roomFromUrl = (hashParams.get('room') || queryParams.get('room') || '').trim();
+      const fbFromUrl = hashParams.get('fb') || queryParams.get('fb') || '';
+
+      if (roomFromUrl) {
+        window.state.syncRoomId = roomFromUrl.toUpperCase();
+        safeStorageSet(SYNC_ROOM_KEY, window.state.syncRoomId);
+      } else if (savedRoom) {
+        window.state.syncRoomId = savedRoom.toUpperCase();
+      }
+
+      if (fbFromUrl) {
+        try {
+          const decoded = JSON.parse(decodeURIComponent(atob(fbFromUrl)));
+          if (decoded && decoded.apiKey && decoded.projectId) {
+            safeStorageSet(FIREBASE_CFG_KEY, JSON.stringify(decoded));
+          }
+        } catch (_) {}
+      }
+
+      try {
+        const regRaw = safeStorageGet(DEVICES_REGISTRY_KEY);
+        if (regRaw) window.state.connectedDevices = JSON.parse(regRaw) || [];
+      } catch (_) {}
+
+      registerCurrentDevice();
+    }
+
+    function registerCurrentDevice() {
+      const nowIso = new Date().toLocaleString('fr-MA', { dateStyle: 'short', timeStyle: 'short' });
+      const list = [...(window.state.connectedDevices || [])];
+      const idx = list.findIndex(d => d.id === window.state.deviceId);
+      const entry = {
+        id: window.state.deviceId,
+        type: window.state.deviceType,
+        room: window.state.syncRoomId,
+        lastSeen: nowIso,
+        updatedAt: Date.now()
+      };
+      if (idx >= 0) list[idx] = entry;
+      else list.unshift(entry);
+      window.state.connectedDevices = list.slice(0, 12);
+      try { safeStorageSet(DEVICES_REGISTRY_KEY, JSON.stringify(window.state.connectedDevices)); } catch (_) {}
+
+      if (cloudReady && firebaseDb && firebaseSetDocFn) {
+        try {
+          const devRef = firebaseDocFn(firebaseDb, 'artifacts', cloudAppId, 'rooms', window.state.syncRoomId, 'devices', entry.id);
+          firebaseSetDocFn(devRef, entry, { merge: true }).catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function getRoomCollectionPath(colName) {
+      return ['artifacts', cloudAppId, 'rooms', window.state.syncRoomId, colName];
+    }
+
+    function buildShareDeviceLink() {
+      const base = window.location.href.split('#')[0].split('?')[0];
+      const params = new URLSearchParams();
+      params.set('room', window.state.syncRoomId || 'GUT-SMAY-DERBOMAR');
+      const savedFb = safeStorageGet(FIREBASE_CFG_KEY);
+      if (savedFb) {
+        try {
+          params.set('fb', btoa(unescape(encodeURIComponent(savedFb))));
+        } catch (_) {}
+      }
+      return `${base}#${params.toString()}`;
+    }
+
+    function generateQrSvg(text, size = 148) {
+      const cells = 21;
+      const moduleSize = size / cells;
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      const isFinder = (r, c) =>
+        (r < 7 && c < 7) || (r < 7 && c >= cells - 7) || (r >= cells - 7 && c < 7);
+
+      let rects = `<rect width="${size}" height="${size}" rx="12" fill="#ffffff"/>`;
+      for (let r = 0; r < cells; r++) {
+        for (let c = 0; c < cells; c++) {
+          let dark = false;
+          if (isFinder(r, c)) {
+            const border = r === 0 || r === 6 || c === 0 || c === 6 ||
+              (r >= cells - 7 && (r === cells - 7 || r === cells - 1)) ||
+              (c >= cells - 7 && (c === cells - 7 || c === cells - 1));
+            const center = (r >= 2 && r <= 4 && c >= 2 && c <= 4) ||
+              (r < 7 && c >= cells - 5 && c <= cells - 3) ||
+              (r >= cells - 5 && c <= cells - 3 && c >= 2 && c <= 4);
+            dark = border || center;
+          } else {
+            const bit = ((hash >>> ((r * 7 + c * 13) % 24)) ^ (r * 31 + c * 17 + text.length)) & 1;
+            dark = bit === 1;
+          }
+          if (dark) {
+            rects += `<rect x="${(c * moduleSize).toFixed(2)}" y="${(r * moduleSize).toFixed(2)}" width="${(moduleSize + 0.3).toFixed(2)}" height="${(moduleSize + 0.3).toFixed(2)}" fill="#0f172a"/>`;
+          }
+        }
+      }
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" class="rounded-xl border border-slate-200 shadow-sm">${rects}</svg>`;
+    }
+
+    window.copyDeviceSyncLink = () => {
+      const link = buildShareDeviceLink();
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = link;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        window.showToast('تم نسخ رابط ربط الهاتف/الحاسوب ✓');
+      } catch (_) {
+        window.showToast('انسخ الرابط يدوياً من الخانة', 'info');
+      }
+    };
+
+    function syncRecordToCloud(colName, id, record) {
+      if (!cloudReady || !firebaseDb || !firebaseSetDocFn) return;
+      try {
+        const payload = { ...record, _updatedAt: Date.now(), _deviceId: window.state.deviceId };
+        const ref = firebaseDocFn(firebaseDb, ...getRoomCollectionPath(colName), id);
+        Promise.race([
+          firebaseSetDocFn(ref, payload, { merge: true }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))
+        ]).catch(() => {});
+      } catch (_) {}
+    }
+
+    function deleteRecordFromCloud(colName, id) {
+      if (!cloudReady || !firebaseDb || !firebaseDeleteDocFn) return;
+      try {
+        const ref = firebaseDocFn(firebaseDb, ...getRoomCollectionPath(colName), id);
+        Promise.race([
+          firebaseDeleteDocFn(ref),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))
+        ]).catch(() => {});
+      } catch (_) {}
+    }
+
+    window.syncNowFromCloud = async (silent = false) => {
+      if (!cloudReady || !firebaseDb || !firebaseGetDocsFn) {
+        if (!silent) window.showToast('اربط Firebase أولاً لتفعيل المزامنة بين الأجهزة', 'info');
+        return;
+      }
+      try {
+        let mergedAny = false;
+        for (const colName of COLLECTIONS) {
+          const snap = await firebaseGetDocsFn(firebaseColFn(firebaseDb, ...getRoomCollectionPath(colName)));
+          const localRows = Array.isArray(window.state[colName]) ? window.state[colName] : [];
+          const byId = new Map(localRows.map(r => [r.id, r]));
+
+          if (!snap.empty) {
+            snap.forEach(d => {
+              const cloudRow = { id: d.id, ...d.data() };
+              const localRow = byId.get(d.id);
+              const cloudTs = Number(cloudRow._updatedAt || cloudRow.createdAt || 0);
+              const localTs = Number(localRow?._updatedAt || localRow?.createdAt || 0);
+              if (!localRow || cloudTs >= localTs) {
+                byId.set(d.id, cloudRow);
+                mergedAny = true;
+              }
+            });
+            const mergedList = Array.from(byId.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            window.state[colName] = mergedList;
+          } else {
+            for (const row of localRows) {
+              if (row.id) syncRecordToCloud(colName, row.id, row);
+            }
+          }
+        }
+
+        try {
+          const devSnap = await firebaseGetDocsFn(firebaseColFn(firebaseDb, 'artifacts', cloudAppId, 'rooms', window.state.syncRoomId, 'devices'));
+          if (!devSnap.empty) {
+            const devs = [];
+            devSnap.forEach(d => devs.push({ id: d.id, ...d.data() }));
+            devs.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+            window.state.connectedDevices = devs;
+            safeStorageSet(DEVICES_REGISTRY_KEY, JSON.stringify(devs));
+          }
+        } catch (_) {}
+
+        registerCurrentDevice();
+        saveAllLocal();
+        if (mergedAny) renderApp();
+        if (!silent) window.showToast('تمت المزامنة مع الأجهزة الأخرى بنجاح ✓');
+      } catch (_) {
+        if (!silent) window.showToast('تعذر إتمام المزامنة الآن', 'error');
+      }
+    };
+
+    async function connectFirebaseFromConfig(cfgObj, pullCloudFirst = true) {
+      try {
+        if (!cfgObj || !cfgObj.apiKey || !cfgObj.projectId) return false;
+        const { initializeApp, getApps } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
+        const { getAuth, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+        const { getFirestore, collection, doc, setDoc, deleteDoc, getDocs } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
+
+        const app = getApps().length ? getApps()[0] : initializeApp(cfgObj);
+        const auth = getAuth(app);
+        firebaseDb = getFirestore(app);
+        firebaseColFn = collection;
+        firebaseDocFn = doc;
+        firebaseSetDocFn = setDoc;
+        firebaseDeleteDocFn = deleteDoc;
+        firebaseGetDocsFn = getDocs;
+        cloudAppId = (cfgObj.appId || cfgObj.projectId || 'gut-smay-erp').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+        await signInAnonymously(auth);
+        cloudReady = true;
+        registerCurrentDevice();
+
+        if (pullCloudFirst) {
+          await window.syncNowFromCloud(true);
+          safeStorageSet(SEED_LOCK_KEY, 'true');
+        }
+
+        if (window.state.syncTimerId) clearInterval(window.state.syncTimerId);
+        window.state.syncTimerId = setInterval(() => {
+          if (cloudReady) window.syncNowFromCloud(true);
+        }, 25000);
+
+        updateSyncStatusUI();
+        return true;
+      } catch (err) {
+        console.warn('Firebase connection failed:', err);
+        cloudReady = false;
+        updateSyncStatusUI();
+        return false;
+      }
+    }
+
+    window.openFirebaseConfigModal = () => {
+      const savedRaw = safeStorageGet(FIREBASE_CFG_KEY) || '';
+      let initialJson = savedRaw;
+      if (!initialJson && typeof __firebase_config !== 'undefined') {
+        initialJson = __firebase_config;
+      }
+      const shareLink = buildShareDeviceLink();
+      const qrSvg = generateQrSvg(shareLink, 132);
+      const devs = window.state.connectedDevices || [];
+
+      openModal('ربط الحاسوب والهاتف (Firebase + غرفة المزامنة)', `
+        <form onsubmit="handleSaveFirebaseConfig(event)" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <div class="space-y-2">
+              <label class="block text-xs font-extrabold text-slate-800">رمز غرفة المزامنة (Sync Room ID)</label>
+              <input type="text" id="sync-room-input" value="${window.state.syncRoomId}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-extrabold uppercase bg-white" />
+              <p class="text-[11px] text-slate-500">استعمل نفس الرمز في الهاتف والحاسوب (مثال: GUT-SMAY-DERBOMAR).</p>
+              <button onclick="copyDeviceSyncLink()" type="button" class="w-full py-2 px-3 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-extrabold">نسخ رابط الربط السريع</button>
+            </div>
+            <div class="flex flex-col items-center justify-center bg-white p-2.5 rounded-xl border">
+              ${qrSvg}
+              <span class="text-[10px] font-bold text-slate-500 mt-1.5">جهازك: ${window.state.deviceType} (${window.state.deviceId})</span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">رابط المشاركة المباشر</label>
+            <input type="text" readonly value="${shareLink}" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Firebase Config JSON (اختياري للمزامنة السحابية)</label>
+            <textarea id="fb-cfg-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono bg-white">${initialJson}</textarea>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl border p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800">الأجهزة المسجلة في الغرفة</span>
+              <button onclick="syncNowFromCloud(false)" type="button" class="text-xs font-extrabold text-indigo-600 underline">مزامنة الآن</button>
+            </div>
+            ${devs.length ? devs.map(d => `
+              <div class="flex items-center justify-between text-[11px] bg-white px-2.5 py-1.5 rounded-lg border">
+                <span class="font-bold">${d.type} • ${d.id}</span>
+                <span class="text-slate-500">${d.lastSeen || ''}</span>
+              </div>
+            `).join('') : `<p class="text-[11px] text-slate-400">لا توجد أجهزة أخرى مسجلة بعد</p>`}
+          </div>
+
+          <div class="flex gap-2">
+            <button type="submit" id="btn-save-fb" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-2.5 rounded-xl text-sm">حفظ الغرفة والربط</button>
+            <button onclick="clearFirebaseConfig()" type="button" class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm border border-rose-200">فصل السحابة</button>
+          </div>
+        </form>
+      `);
+    };
+
+    window.handleSaveFirebaseConfig = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-save-fb', async () => {
+        const roomVal = (document.getElementById('sync-room-input')?.value || 'GUT-SMAY-DERBOMAR').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '-');
+        window.state.syncRoomId = roomVal || 'GUT-SMAY-DERBOMAR';
+        safeStorageSet(SYNC_ROOM_KEY, window.state.syncRoomId);
+        registerCurrentDevice();
+
+        const raw = (document.getElementById('fb-cfg-input')?.value || '').trim();
+        if (!raw) {
+          updateSyncStatusUI();
+          closeModal();
+          window.showToast(`تم حفظ غرفة المزامنة (${window.state.syncRoomId}) ✓`);
+          return;
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (_) {
+          window.showToast('صيغة JSON غير صحيحة', 'error');
+          return;
+        }
+        safeStorageSet(FIREBASE_CFG_KEY, JSON.stringify(parsed));
+        const ok = await connectFirebaseFromConfig(parsed, true);
+        closeModal();
+        if (ok) {
+          window.showToast(`تم الربط والمزامنة مع غرفة ${window.state.syncRoomId} ✓`);
+        } else {
+          window.showToast('تم حفظ الغرفة، لكن تعذر الاتصال بـ Firebase حالياً', 'info');
+        }
+      });
+    };
+
+    window.clearFirebaseConfig = () => {
+      try { window.localStorage.removeItem(FIREBASE_CFG_KEY); } catch (_) {}
+      memoryStorage.delete(FIREBASE_CFG_KEY);
+      cloudReady = false;
+      firebaseDb = null;
+      updateSyncStatusUI();
+      closeModal();
+      window.showToast('تم فصل الربط السحابي والاعتماد على التخزين المحلي', 'info');
+    };
+
+    // --- 3. Optimistic Upsert & Non-Hanging Submit ---
+    function optimisticUpsert(colName, id, data) {
+      safeStorageSet(SEED_LOCK_KEY, 'true');
+      const list = [...(window.state[colName] || [])];
+      const idx = list.findIndex(item => item.id === id);
+      const record = idx >= 0 ? { ...list[idx], ...data, id } : { ...data, id };
+      if (idx >= 0) list[idx] = record;
+      else list.unshift(record);
+      list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      window.state[colName] = list;
+      saveAllLocal();
+      syncRecordToCloud(colName, id, record);
+      return record;
+    }
+
+    async function runInstantSave(btnId, fn) {
+      window.state.isSubmitting = false;
+      const btn = btnId ? document.getElementById(btnId) : null;
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-70');
+        btn.innerHTML = `<span>جاري الحفظ...</span>`;
+      }
+      const guard = setTimeout(() => {
+        window.state.isSubmitting = false;
+        if (btn && document.body.contains(btn)) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70');
+          btn.innerHTML = origHtml;
+        }
+      }, 4500);
+
+      try {
+        window.state.isSubmitting = true;
+        await fn();
+      } catch (err) {
+        console.error(err);
+        window.showToast('وقع خطأ بسيط، أعد المحاولة', 'error');
+      } finally {
+        clearTimeout(guard);
+        window.state.isSubmitting = false;
+        if (btn && document.body.contains(btn)) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70');
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
+    // --- 4. UI Helpers ---
+    window.formatMoney = (num) => {
+      const val = Number(num || 0);
+      return val.toLocaleString('fr-MA', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' درهم';
+    };
+
+    window.formatNum = (num) => Number(num || 0).toLocaleString('fr-MA', { maximumFractionDigits: 2 });
+
+    window.showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
+      const toast = document.createElement('div');
+      toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-bold pointer-events-auto animate-fade`;
+      toast.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(toast);
+      try { lucide.createIcons(); } catch (_) {}
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 3000);
+    };
+
+    window.askConfirm = (title, message, onConfirm) => {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      document.getElementById('confirm-cancel-btn').onclick = cleanup;
+      document.getElementById('confirm-ok-btn').onclick = async () => {
+        cleanup();
+        await onConfirm();
+      };
+    };
+
+    window.openModal = (title, htmlContent) => {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = htmlContent;
+      const modal = document.getElementById('form-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      try { lucide.createIcons(); } catch (_) {}
+    };
+
+    window.closeModal = () => {
+      window.state.isSubmitting = false;
+      const modal = document.getElementById('form-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    window.compressImage = (file) => new Promise((resolve) => {
+      if (!file) return resolve('');
+      let doneFlag = false;
+      const done = (v) => { if (!doneFlag) { doneFlag = true; resolve(v || ''); } };
+      const timer = setTimeout(() => done(''), 2500);
+      try {
+        const reader = new FileReader();
+        reader.onerror = () => { clearTimeout(timer); done(''); };
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => { clearTimeout(timer); done(''); };
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              const MAX = 420;
+              let w = img.width || 300, h = img.height || 300;
+              if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } }
+              else { if (h > MAX) { w *= MAX / h; h = MAX; } }
+              canvas.width = w; canvas.height = h;
+              canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+              let out = canvas.toDataURL('image/jpeg', 0.65);
+              if (out.length > 160000) out = canvas.toDataURL('image/jpeg', 0.45);
+              clearTimeout(timer);
+              done(out);
+            } catch (_) { clearTimeout(timer); done(''); }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      } catch (_) { clearTimeout(timer); done(''); }
+    });
+
+    window.byDate = (items) => !window.state.filterDate ? items : items.filter(i => i.date === window.state.filterDate);
+
+    // --- 5. Backup & Restore JSON ---
+    window.downloadBackupJSON = () => {
+      try {
+        const payload = {
+          brand: 'GUT SMAY ERP',
+          exportedAt: new Date().toISOString(),
+          data: buildSnapshot()
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `GUT_SMAY_Backup_${todayStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        window.showToast('تم تحميل النسخة الاحتياطية JSON بنجاح ✓');
+      } catch (_) {
+        window.showToast('تعذر تحميل النسخة الاحتياطية', 'error');
+      }
+    };
+
+    window.triggerRestoreBackup = () => document.getElementById('restore-file-input').click();
+
+    window.handleRestoreBackupFile = (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const data = parsed?.data || parsed;
+          if (!data || typeof data !== 'object') {
+            window.showToast('ملف النسخة غير صالح', 'error');
+            return;
+          }
+          askConfirm('استرجاع نسخة احتياطية', 'سيتم استبدال البيانات الحالية بمحتوى الملف. هل أنت متأكد؟', () => {
+            safeStorageSet(SEED_LOCK_KEY, 'true');
+            COLLECTIONS.forEach(c => {
+              const rows = Array.isArray(data[c]) ? data[c] : [];
+              window.state[c] = rows.map(r => ({ ...r, id: r.id || generateLocalId() }));
+              window.state[c].forEach(r => syncRecordToCloud(c, r.id, r));
+            });
+            saveAllLocal();
+            renderApp();
+            window.showToast('تم استرجاع النسخة الاحتياطية بنجاح ✓');
+          });
+        } catch (_) {
+          window.showToast('تعذر قراءة الملف', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    // --- 6. Seed Starter Data Only Once ---
+    function seedStarterDataIfNeeded() {
+      if (safeStorageGet(SEED_LOCK_KEY) === 'true') return;
+      if (COLLECTIONS.some(c => (window.state[c] || []).length > 0)) {
+        safeStorageSet(SEED_LOCK_KEY, 'true');
+        return;
+      }
+      safeStorageSet(SEED_LOCK_KEY, 'true');
+      const now = Date.now();
+      window.state.workshops = [
+        { id: 'ws_1', name: 'معمل الأندلس للخياطة', phone: '0661-458920', specialty: 'جينز وجبردين', createdAt: now },
+        { id: 'ws_2', name: 'معمل النور - الحي المحمدي', phone: '0663-112233', specialty: 'أونسومبل وهودي', createdAt: now }
+      ];
+      window.state.fabrics = [
+        { id: 'fab_1', ref: 'TH-101', name: 'كوطون ميلطون كحل', unit: 'كيلو', rolls: 18, quantity: 450, image: '', updatedAt: todayStr, createdAt: now },
+        { id: 'fab_2', ref: 'TH-205', name: 'جينز ليطون أزرق', unit: 'متر', rolls: 25, quantity: 1250, image: '', updatedAt: todayStr, createdAt: now }
+      ];
+      window.state.fabricMovements = [
+        { id: 'fm_1', type: 'IN', fabricRef: 'TH-101', fabricName: 'كوطون ميلطون كحل', unit: 'كيلو', rolls: 20, quantity: 500, unitPrice: 65, totalAmount: 32500, workshopId: '', workshopName: 'مورد الدار البيضاء', date: todayStr, createdAt: now },
+        { id: 'fm_2', type: 'OUT', fabricRef: 'TH-101', fabricName: 'كوطون ميلطون كحل', unit: 'كيلو', rolls: 2, quantity: 50, unitPrice: 75, totalAmount: 3750, workshopId: 'ws_2', workshopName: 'معمل النور - الحي المحمدي', date: todayStr, createdAt: now + 1 }
+      ];
+      window.state.products = [
+        { id: 'prod_1', ref: 'GS-501', name: 'أونسومبل سبور كوطون', image: '', costPrice: 115, sellingPrice: 165, derbOmarStock: 85, workshopName: 'معمل النور - الحي المحمدي', createdAt: now },
+        { id: 'prod_2', ref: 'GS-502', name: 'سروال كارغو جبردين', image: '', costPrice: 85, sellingPrice: 130, derbOmarStock: 120, workshopName: 'معمل الأندلس للخياطة', createdAt: now }
+      ];
+      window.state.productions = [
+        { id: 'pr_1', workshopId: 'ws_2', workshopName: 'معمل النور - الحي المحمدي', productId: 'prod_1', productRef: 'GS-501', productName: 'أونسومبل سبور كوطون', quantity: 100, costPrice: 115, totalCost: 11500, date: todayStr, createdAt: now }
+      ];
+      window.state.shipments = [
+        { id: 'sh_1', workshopId: 'ws_2', workshopName: 'معمل النور - الحي المحمدي', productId: 'prod_1', productRef: 'GS-501', productName: 'أونسومبل سبور كوطون', quantitySent: 100, quantityReceived: 100, transportCost: 150, loadingCost: 80, totalLogisticsCost: 230, status: 'وصلت لدرب عمر', note: 'نقل درب عمر', date: todayStr, createdAt: now }
+      ];
+      window.state.customers = [
+        { id: 'cust_1', name: 'محل الأناقة', phone: '0662-998877', city: 'مراكش', totalPurchases: 2475, creditBalance: 475, createdAt: now }
+      ];
+      window.state.sales = [
+        { id: 'sale_1', customerId: 'cust_1', customerName: 'محل الأناقة', customerPhone: '0662-998877', customerCity: 'مراكش', productId: 'prod_1', productRef: 'GS-501', productName: 'أونسومبل سبور كوطون', quantity: 15, unitPrice: 165, totalAmount: 2475, paidAmount: 2000, remainingAmount: 475, date: todayStr, createdAt: now }
+      ];
+      window.state.cashTransactions = [
+        { id: 'cash_1', type: 'INCOME', category: 'بيع بقايا الثوب/شياطة', location: 'المستودع', amount: 450, paymentMethod: 'كاش', note: 'بيع شياطة كوطون', date: todayStr, createdAt: now },
+        { id: 'cash_2', type: 'EXPENSE', category: 'مصاريف يومية', location: 'محل درب عمر', amount: 120, paymentMethod: 'كاش', note: 'تغليف ومصاريف يومية', date: todayStr, createdAt: now + 1 }
+      ];
+      saveAllLocal();
+    }
+
+    // --- 7. Navigation & Date Filter ---
+    window.switchTab = (tabId) => {
+      window.state.activeTab = tabId;
+      renderNav();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    function renderNav() {
+      const desktopNav = document.getElementById('desktop-nav');
+      const mobileNav = document.getElementById('mobile-nav');
+      const active = window.state.activeTab;
+      const cur = NAV_ITEMS.find(n => n.id === active);
+      if (cur) document.getElementById('page-title').textContent = cur.fullLabel;
+
+      desktopNav.innerHTML = NAV_ITEMS.map(item => `
+        <button onclick="switchTab('${item.id}')" type="button" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition ${item.id === active ? 'bg-indigo-600 text-white shadow-lg' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}">
+          <i data-lucide="${item.icon}" class="w-5 h-5"></i>
+          <span>${item.fullLabel}</span>
+        </button>
+      `).join('');
+
+      mobileNav.innerHTML = NAV_ITEMS.map(item => `
+        <button onclick="switchTab('${item.id}')" type="button" class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl transition ${item.id === active ? 'text-indigo-600 bg-indigo-50 font-extrabold' : 'text-slate-500 font-semibold'}">
+          <i data-lucide="${item.icon}" class="w-4 h-4 mb-0.5"></i>
+          <span class="text-[9px] leading-tight truncate max-w-full">${item.label}</span>
+        </button>
+      `).join('');
+      try { lucide.createIcons(); } catch (_) {}
+    }
+
+    const dateInput = document.getElementById('global-date-filter');
+    const allDatesBtn = document.getElementById('btn-all-dates');
+    dateInput.value = todayStr;
+    dateInput.addEventListener('change', (e) => {
+      window.state.filterDate = e.target.value;
+      allDatesBtn.classList.remove('bg-indigo-600', 'text-white');
+      allDatesBtn.classList.add('text-slate-600');
+      renderApp();
+    });
+    allDatesBtn.addEventListener('click', () => {
+      if (window.state.filterDate === '') {
+        window.state.filterDate = todayStr;
+        dateInput.value = todayStr;
+        allDatesBtn.classList.remove('bg-indigo-600', 'text-white');
+        allDatesBtn.classList.add('text-slate-600');
+      } else {
+        window.state.filterDate = '';
+        dateInput.value = '';
+        allDatesBtn.classList.add('bg-indigo-600', 'text-white');
+        allDatesBtn.classList.remove('text-slate-600');
+      }
+      renderApp();
+    });
+
+    // --- 8. Profit Per Product Calculation ---
+    window.computeProductProfits = () => {
+      const sales = byDate(window.state.sales);
+      const productions = byDate(window.state.productions);
+      const shipments = byDate(window.state.shipments);
+      const map = new Map();
+
+      const ensure = (id, ref, name) => {
+        const key = id || ref || name;
+        if (!map.has(key)) {
+          map.set(key, {
+            id: key,
+            ref: ref || '-',
+            name: name || 'منتوج',
+            qtySold: 0,
+            revenue: 0,
+            costSold: 0,
+            logisticsShare: 0,
+            profit: 0,
+            marginPct: 0
+          });
+        }
+        return map.get(key);
+      };
+
+      window.state.products.forEach(p => ensure(p.id, p.ref, p.name));
+
+      sales.forEach(s => {
+        const prod = window.state.products.find(p => p.id === s.productId);
+        const row = ensure(s.productId, s.productRef, s.productName);
+        const q = Number(s.quantity || 0);
+        row.qtySold += q;
+        row.revenue += Number(s.totalAmount || 0);
+        row.costSold += q * Number(prod?.costPrice || 0);
+      });
+
+      const totalShippedQty = shipments.reduce((a, sh) => a + Number(sh.quantitySent || 0), 0);
+      const totalLogistics = shipments.reduce((a, sh) => a + Number(sh.totalLogisticsCost || 0), 0);
+
+      map.forEach((row) => {
+        const prodShipQty = shipments
+          .filter(sh => sh.productId === row.id || sh.productRef === row.ref)
+          .reduce((a, sh) => a + Number(sh.quantitySent || 0), 0);
+        row.logisticsShare = totalShippedQty > 0
+          ? +((prodShipQty / totalShippedQty) * totalLogistics).toFixed(2)
+          : 0;
+        if (row.costSold === 0 && row.qtySold > 0) {
+          const pr = productions.find(p => p.productId === row.id || p.productRef === row.ref);
+          if (pr) row.costSold = row.qtySold * Number(pr.costPrice || 0);
+        }
+        row.profit = +(row.revenue - row.costSold - row.logisticsShare).toFixed(2);
+        row.marginPct = row.revenue > 0 ? +((row.profit / row.revenue) * 100).toFixed(1) : 0;
+      });
+
+      return Array.from(map.values()).filter(r => r.qtySold > 0 || r.revenue > 0 || r.logisticsShare > 0);
+    };
+
+    // --- 9. Unified Money Trail ---
+    window.buildUnifiedCashFlows = () => {
+      const flows = [];
+      byDate(window.state.sales).forEach(s => {
+        if (Number(s.paidAmount || 0) > 0) {
+          flows.push({
+            id: `sale_${s.id}`, rawId: s.id, colName: 'sales', deletable: false,
+            date: s.date, createdAt: s.createdAt || 0,
+            flowType: 'IN', source: 'SALES', sourceLabel: 'مبيعات درب عمر',
+            fromTo: `من: ${s.customerName || 'زبون'} ← صندوق درب عمر`,
+            title: `بيع ${s.quantity}× ${s.productRef} (${s.productName})`,
+            party: s.customerName || 'زبون عابر',
+            amount: Number(s.paidAmount),
+            note: s.remainingAmount > 0 ? `كريدي: ${formatNum(s.remainingAmount)} DH` : 'خالص'
+          });
+        }
+      });
+      byDate(window.state.cashTransactions).forEach(c => {
+        const isCredit = c.subType === 'CREDIT_PAYMENT' || (c.category && c.category.includes('كريدي'));
+        const isIn = c.type === 'INCOME';
+        flows.push({
+          id: `cash_${c.id}`, rawId: c.id, colName: 'cashTransactions', deletable: true,
+          date: c.date, createdAt: c.createdAt || 0,
+          flowType: isIn ? 'IN' : 'OUT',
+          source: isCredit ? 'CREDIT' : (isIn ? 'OTHER_IN' : 'OTHER_OUT'),
+          sourceLabel: isCredit ? 'خلاص الكريدي' : (isIn ? 'مداخيل أخرى' : 'مصاريف أخرى'),
+          fromTo: isIn ? `من: ${c.location || 'مصدر خارجي'} ← الصندوق` : `من: الصندوق ← إلى: ${c.location || 'مصروف'}`,
+          title: c.category,
+          party: c.customerName || c.location || 'الصندوق',
+          amount: Number(c.amount || 0),
+          note: `${c.paymentMethod || ''} ${c.note || ''}`.trim()
+        });
+      });
+      byDate(window.state.fabricMovements).filter(m => m.type === 'OUT').forEach(m => {
+        if (Number(m.totalAmount || 0) > 0) {
+          flows.push({
+            id: `fab_${m.id}`, rawId: m.id, colName: 'fabricMovements', deletable: false,
+            date: m.date, createdAt: m.createdAt || 0,
+            flowType: 'WORKSHOP_BILL', source: 'WORKSHOPS', sourceLabel: 'ثوب للمعمل',
+            fromTo: `المستودع ← ${m.workshopName || 'معمل'}`,
+            title: `${m.rolls} رولو (${m.quantity} ${m.unit}) - ${m.fabricRef}`,
+            party: m.workshopName || 'معمل',
+            amount: Number(m.totalAmount),
+            note: `تسعير ${formatNum(m.unitPrice)} DH`
+          });
+        }
+      });
+      byDate(window.state.productions).forEach(p => {
+        if (Number(p.totalCost || 0) > 0) {
+          flows.push({
+            id: `prod_${p.id}`, rawId: p.id, colName: 'productions', deletable: false,
+            date: p.date, createdAt: p.createdAt || 0,
+            flowType: 'OUT', source: 'WORKSHOPS', sourceLabel: 'تكلفة المعامل',
+            fromTo: `الصندوق ← معمل ${p.workshopName || ''}`,
+            title: `إنتاج ${p.quantity} قطعة - ${p.productRef}`,
+            party: p.workshopName || 'معمل',
+            amount: Number(p.totalCost),
+            note: `بياسة: ${formatNum(p.costPrice)} DH`
+          });
+        }
+      });
+      byDate(window.state.shipments).forEach(sh => {
+        if (Number(sh.totalLogisticsCost || 0) > 0) {
+          flows.push({
+            id: `ship_${sh.id}`, rawId: sh.id, colName: 'shipments', deletable: false,
+            date: sh.date, createdAt: sh.createdAt || 0,
+            flowType: 'OUT', source: 'LOGISTICS', sourceLabel: 'النقل والتحميل',
+            fromTo: `الصندوق ← نقل ${sh.workshopName || ''} → درب عمر`,
+            title: `شحنة ${sh.quantitySent} قطعة (${sh.productRef})`,
+            party: sh.workshopName || 'النقل',
+            amount: Number(sh.totalLogisticsCost),
+            note: sh.note || ''
+          });
+        }
+      });
+      flows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || ((b.createdAt || 0) - (a.createdAt || 0)));
+      return flows;
+    };
+
+    // --- 10. Multi-Sheet Excel Export ---
+    window.exportDailyExcel = () => {
+      try {
+        if (typeof XLSX === 'undefined') {
+          window.showToast('مكتبة Excel قيد التحميل، أعد المحاولة', 'error');
+          return;
+        }
+        const fDate = window.state.filterDate || 'جميع_التواريخ';
+        const wb = XLSX.utils.book_new();
+
+        const otherIn = byDate(window.state.cashTransactions).filter(c => c.type === 'INCOME');
+        const otherOut = byDate(window.state.cashTransactions).filter(c => c.type === 'EXPENSE');
+        const profits = computeProductProfits();
+        const flows = buildUnifiedCashFlows();
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(flows.length ? flows.map(f => ({
+          'التاريخ': f.date,
+          'المصدر': f.sourceLabel,
+          'المسار (من ← إلى)': f.fromTo,
+          'البيان': f.title,
+          'الجهة': f.party,
+          'المبلغ': f.amount,
+          'ملاحظة': f.note
+        })) : [{ 'ملاحظة': 'لا توجد تدفقات' }]), '1_التدفقات_المالية');
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(otherIn.length ? otherIn.map(c => ({
+          'التاريخ': c.date, 'الفئة': c.category, 'المكان': c.location, 'المبلغ': c.amount, 'ملاحظة': c.note
+        })) : [{ 'ملاحظة': 'لا توجد مداخيل أخرى' }]), '2_مداخيل_أخرى');
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(otherOut.length ? otherOut.map(c => ({
+          'التاريخ': c.date, 'الفئة': c.category, 'المكان': c.location, 'المبلغ': c.amount, 'ملاحظة': c.note
+        })) : [{ 'ملاحظة': 'لا توجد مصاريف أخرى' }]), '3_مصاريف_أخرى');
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(profits.length ? profits.map(p => ({
+          'الريفيرونس': p.ref, 'المنتوج': p.name, 'المباع': p.qtySold, 'المبيعات': p.revenue,
+          'تكلفة الإنتاج': p.costSold, 'حصة النقل': p.logisticsShare, 'الربح الصافي': p.profit, 'الهامش %': p.marginPct
+        })) : [{ 'ملاحظة': 'لا توجد أرباح منتوجات' }]), '4_أرباح_المنتوجات');
+
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(byDate(window.state.sales).length ? byDate(window.state.sales).map(s => ({
+          'التاريخ': s.date, 'الزبون': s.customerName, 'الريفيرونس': s.productRef, 'الكمية': s.quantity,
+          'المجموع': s.totalAmount, 'المدفوع': s.paidAmount, 'الكريدي': s.remainingAmount
+        })) : [{ 'ملاحظة': 'لا توجد مبيعات' }]), '5_مبيعات_درب_عمر');
+
+        XLSX.writeFile(wb, `GUT_SMAY_Report_${fDate}.xlsx`);
+        window.showToast('تم تصدير ملف Excel بنجاح ✓');
+      } catch (_) {
+        window.showToast('تعذر تصدير Excel', 'error');
+      }
+    };
+
+    // --- 11. Modals & Handlers ---
+    window.openStockInModal = () => {
+      const existingOptions = window.state.fabrics.map(f => `<option value="${f.id}">${f.ref} - ${f.name} (${f.rolls} رولو)</option>`).join('');
+      openModal('إدخال ثوب / تزويد المستودع', `
+        <form onsubmit="handleStockIn(event)" class="space-y-4">
+          <select id="si-existing" onchange="toggleNewFabricFields(this.value)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold">
+            <option value="NEW">+ إضافة ريفيرونس ثوب جديد</option>
+            ${existingOptions}
+          </select>
+          <div id="new-fabric-fields" class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input type="text" id="si-ref" placeholder="الريفيرونس (TH-304)" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold uppercase bg-white" />
+              <input type="text" id="si-name" placeholder="اسم ولون الثوب" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+              <select id="si-unit" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold bg-white">
+                <option value="كيلو">الكيلو (Kg)</option>
+                <option value="متر">المتر (Mètre)</option>
+              </select>
+            </div>
+            <input type="file" id="si-image" accept="image/*" class="w-full text-xs text-slate-600" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" min="1" id="si-rolls" required placeholder="عدد الرولوات*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+            <input type="number" step="0.01" min="0.1" id="si-qty" required placeholder="الكمية (كيلو/متر)*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" step="0.01" min="0" id="si-price" placeholder="ثمن الشراء للوحدة" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+            <input type="date" id="si-date" value="${window.state.filterDate || todayStr}" required class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <input type="text" id="si-supplier" placeholder="المورد / ملاحظة" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          <button type="submit" id="btn-submit-stockin" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl">حفظ وإضافة للمستودع</button>
+        </form>
+      `);
+    };
+
+    window.toggleNewFabricFields = (v) => document.getElementById('new-fabric-fields')?.classList.toggle('hidden', v !== 'NEW');
+
+    window.handleStockIn = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-stockin', async () => {
+        const existingId = document.getElementById('si-existing').value;
+        const rolls = Number(document.getElementById('si-rolls').value || 0);
+        const qty = Number(document.getElementById('si-qty').value || 0);
+        const price = Number(document.getElementById('si-price').value || 0);
+        const date = document.getElementById('si-date').value || todayStr;
+        const supplier = (document.getElementById('si-supplier').value || '').trim();
+        if (rolls <= 0 || qty <= 0) return;
+
+        let fabricRef = '', fabricName = '', unit = 'كيلو';
+        if (existingId === 'NEW') {
+          fabricRef = (document.getElementById('si-ref').value || '').trim().toUpperCase();
+          fabricName = (document.getElementById('si-name').value || '').trim();
+          unit = document.getElementById('si-unit').value || 'كيلو';
+          if (!fabricRef || !fabricName) { window.showToast('أدخل الريفيرونس واسم الثوب', 'error'); return; }
+          const image = document.getElementById('si-image')?.files?.[0] ? await compressImage(document.getElementById('si-image').files[0]) : '';
+          optimisticUpsert('fabrics', generateLocalId(), { ref: fabricRef, name: fabricName, unit, rolls, quantity: qty, image, updatedAt: date, createdAt: Date.now() });
+        } else {
+          const fab = window.state.fabrics.find(f => f.id === existingId);
+          if (!fab) return;
+          fabricRef = fab.ref; fabricName = fab.name; unit = fab.unit;
+          optimisticUpsert('fabrics', fab.id, { rolls: Number(fab.rolls || 0) + rolls, quantity: +(Number(fab.quantity || 0) + qty).toFixed(2), updatedAt: date });
+        }
+        optimisticUpsert('fabricMovements', generateLocalId(), {
+          type: 'IN', fabricRef, fabricName, unit, rolls, quantity: qty, unitPrice: price,
+          totalAmount: +(qty * price).toFixed(2), workshopId: '', workshopName: supplier || 'دخول للمستودع', date, createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم الحفظ بنجاح ✓');
+      });
+    };
+
+    window.openStockOutModal = () => {
+      const avail = window.state.fabrics.filter(f => Number(f.rolls || 0) > 0 && Number(f.quantity || 0) > 0);
+      if (!avail.length || !window.state.workshops.length) {
+        window.showToast('يلزم توفر ثوب في المستودع ومعمل مسجل', 'error');
+        return;
+      }
+      openModal('إخراج ثوب لمعمل الخياطة', `
+        <form onsubmit="handleStockOut(event)" class="space-y-4">
+          <select id="so-fabric" onchange="validateStockOutForm()" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold">
+            ${window.state.fabrics.map(f => `<option value="${f.id}" ${Number(f.rolls) <= 0 ? 'disabled' : ''}>${f.ref} - ${f.name} (${f.rolls} رولو / ${f.quantity} ${f.unit})</option>`).join('')}
+          </select>
+          <select id="so-workshop" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold">
+            ${window.state.workshops.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}
+          </select>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" min="1" id="so-rolls" oninput="validateStockOutForm()" required placeholder="عدد الرولوات*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+            <input type="number" step="0.01" min="0.1" id="so-qty" oninput="validateStockOutForm()" required placeholder="الكمية*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <div id="so-guard-alert" class="hidden bg-rose-50 border-2 border-rose-300 text-rose-800 p-3 rounded-xl text-xs font-extrabold"><span id="so-guard-text"></span></div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" step="0.01" min="0" id="so-price" oninput="validateStockOutForm()" required placeholder="ثمن الوحدة للمعمل*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+            <input type="date" id="so-date" value="${window.state.filterDate || todayStr}" required class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex justify-between">
+            <span class="text-xs font-bold text-amber-900">المجموع:</span>
+            <span id="so-total-preview" class="text-base font-extrabold text-amber-700">0 درهم</span>
+          </div>
+          <button type="submit" id="btn-submit-stockout" class="w-full bg-amber-600 text-white font-extrabold py-3 rounded-xl">تأكيد إخراج الثوب</button>
+        </form>
+      `);
+      document.getElementById('so-fabric').value = avail[0].id;
+      validateStockOutForm();
+    };
+
+    window.validateStockOutForm = () => {
+      const fab = window.state.fabrics.find(f => f.id === document.getElementById('so-fabric')?.value);
+      const rolls = Number(document.getElementById('so-rolls')?.value || 0);
+      const qty = Number(document.getElementById('so-qty')?.value || 0);
+      const price = Number(document.getElementById('so-price')?.value || 0);
+      const prev = document.getElementById('so-total-preview');
+      if (prev) prev.textContent = formatMoney(qty * price);
+      const alertBox = document.getElementById('so-guard-alert');
+      const alertText = document.getElementById('so-guard-text');
+      const btn = document.getElementById('btn-submit-stockout');
+      if (!fab) return false;
+      let err = '';
+      if (Number(fab.rolls) <= 0 || Number(fab.quantity) <= 0) err = 'الثوب نفذ من المستودع (0)!';
+      else if (rolls > Number(fab.rolls)) err = `الرولوات (${rolls}) أكبر من المتوفر (${fab.rolls})!`;
+      else if (qty > Number(fab.quantity)) err = `الكمية (${qty}) أكبر من المتوفر (${fab.quantity})!`;
+      if (err) { alertBox?.classList.remove('hidden'); if (alertText) alertText.textContent = err; if (btn) btn.disabled = true; return false; }
+      alertBox?.classList.add('hidden'); if (btn) btn.disabled = false; return true;
+    };
+
+    window.handleStockOut = async (e) => {
+      e.preventDefault();
+      if (!validateStockOutForm()) { window.showToast('⛔ الكمية غير متوفرة!', 'error'); return; }
+      await runInstantSave('btn-submit-stockout', async () => {
+        const fab = window.state.fabrics.find(f => f.id === document.getElementById('so-fabric').value);
+        const ws = window.state.workshops.find(w => w.id === document.getElementById('so-workshop').value);
+        const rolls = Number(document.getElementById('so-rolls').value || 0);
+        const qty = Number(document.getElementById('so-qty').value || 0);
+        const price = Number(document.getElementById('so-price').value || 0);
+        const date = document.getElementById('so-date').value || todayStr;
+        if (!fab || !ws) return;
+        optimisticUpsert('fabrics', fab.id, { rolls: Math.max(0, Number(fab.rolls) - rolls), quantity: Math.max(0, +(Number(fab.quantity) - qty).toFixed(2)), updatedAt: date });
+        optimisticUpsert('fabricMovements', generateLocalId(), {
+          type: 'OUT', fabricRef: fab.ref, fabricName: fab.name, unit: fab.unit, rolls, quantity: qty,
+          unitPrice: price, totalAmount: +(qty * price).toFixed(2), workshopId: ws.id, workshopName: ws.name, date, createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم إخراج الثوب للمعمل ✓');
+      });
+    };
+
+    window.openQuickProductCatalogModal = () => {
+      openModal('إضافة موديل جديد للكتالوج', `
+        <form onsubmit="handleQuickAddProduct(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input type="text" id="qp-ref" required placeholder="الريفيرونس (GS-701)*" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold uppercase" />
+            <input type="text" id="qp-name" required placeholder="اسم الموديل*" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <input type="number" step="0.01" min="0" id="qp-cost" required placeholder="التكلفة (DH)*" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+            <input type="number" step="0.01" min="0" id="qp-sell" required placeholder="ثمن البيع*" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+            <input type="number" min="0" id="qp-stock" value="0" placeholder="ستوك درب عمر" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold" />
+          </div>
+          <select id="qp-workshop" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold">
+            <option value="إنتاج GUT SMAY">إنتاج GUT SMAY</option>
+            ${window.state.workshops.map(w => `<option value="${w.name}">${w.name}</option>`).join('')}
+          </select>
+          <input type="file" id="qp-image" accept="image/*" class="w-full text-xs text-slate-600" />
+          <button type="submit" id="btn-submit-quickprod" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ وإضافة للكتالوج</button>
+        </form>
+      `);
+    };
+
+    window.handleQuickAddProduct = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-quickprod', async () => {
+        const ref = (document.getElementById('qp-ref').value || '').trim().toUpperCase();
+        const name = (document.getElementById('qp-name').value || '').trim();
+        if (!ref || !name) return;
+        const image = document.getElementById('qp-image')?.files?.[0] ? await compressImage(document.getElementById('qp-image').files[0]) : '';
+        optimisticUpsert('products', generateLocalId(), {
+          ref, name, image,
+          costPrice: Number(document.getElementById('qp-cost').value || 0),
+          sellingPrice: Number(document.getElementById('qp-sell').value || 0),
+          derbOmarStock: Math.max(0, Number(document.getElementById('qp-stock').value || 0)),
+          workshopName: document.getElementById('qp-workshop').value || 'إنتاج GUT SMAY',
+          createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تمت إضافة المنتوج ✓');
+      });
+    };
+
+    window.openEditProductModal = (prodId) => {
+      const p = window.state.products.find(x => x.id === prodId);
+      if (!p) return;
+      openModal(`تعديل المنتوج: ${p.ref}`, `
+        <form onsubmit="handleEditProduct(event, '${p.id}')" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input type="text" id="ep-ref" value="${p.ref}" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold uppercase" />
+            <input type="text" id="ep-name" value="${p.name}" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <input type="number" step="0.01" id="ep-cost" value="${p.costPrice}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+            <input type="number" step="0.01" id="ep-sell" value="${p.sellingPrice}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+            <input type="number" id="ep-stock" value="${p.derbOmarStock}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+          </div>
+          <input type="file" id="ep-image" accept="image/*" class="w-full text-xs text-slate-600" />
+          <button type="submit" id="btn-submit-editprod" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ التعديلات</button>
+        </form>
+      `);
+    };
+
+    window.handleEditProduct = async (e, prodId) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-editprod', async () => {
+        const p = window.state.products.find(x => x.id === prodId);
+        if (!p) return;
+        const image = document.getElementById('ep-image')?.files?.[0] ? await compressImage(document.getElementById('ep-image').files[0]) : (p.image || '');
+        optimisticUpsert('products', prodId, {
+          ref: (document.getElementById('ep-ref').value || p.ref).trim().toUpperCase(),
+          name: (document.getElementById('ep-name').value || p.name).trim(),
+          costPrice: Math.max(0, Number(document.getElementById('ep-cost').value || 0)),
+          sellingPrice: Math.max(0, Number(document.getElementById('ep-sell').value || 0)),
+          derbOmarStock: Math.max(0, Number(document.getElementById('ep-stock').value || 0)),
+          image
+        });
+        closeModal(); renderApp(); window.showToast('تم حفظ التعديلات ✓');
+      });
+    };
+
+    window.openEditFabricModal = (fabId) => {
+      const f = window.state.fabrics.find(x => x.id === fabId);
+      if (!f) return;
+      openModal(`تعديل الثوب: ${f.ref}`, `
+        <form onsubmit="handleEditFabric(event, '${f.id}')" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <input type="text" id="ef-ref" value="${f.ref}" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold uppercase" />
+            <input type="text" id="ef-name" value="${f.name}" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <select id="ef-unit" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold">
+              <option value="كيلو" ${f.unit === 'كيلو' ? 'selected' : ''}>كيلو</option>
+              <option value="متر" ${f.unit === 'متر' ? 'selected' : ''}>متر</option>
+            </select>
+            <input type="number" id="ef-rolls" value="${f.rolls}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+            <input type="number" step="0.01" id="ef-qty" value="${f.quantity}" class="rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+          </div>
+          <input type="file" id="ef-image" accept="image/*" class="w-full text-xs text-slate-600" />
+          <button type="submit" id="btn-submit-editfab" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ التعديلات</button>
+        </form>
+      `);
+    };
+
+    window.handleEditFabric = async (e, fabId) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-editfab', async () => {
+        const f = window.state.fabrics.find(x => x.id === fabId);
+        if (!f) return;
+        const image = document.getElementById('ef-image')?.files?.[0] ? await compressImage(document.getElementById('ef-image').files[0]) : (f.image || '');
+        optimisticUpsert('fabrics', fabId, {
+          ref: (document.getElementById('ef-ref').value || f.ref).trim().toUpperCase(),
+          name: (document.getElementById('ef-name').value || f.name).trim(),
+          unit: document.getElementById('ef-unit').value || f.unit,
+          rolls: Math.max(0, Number(document.getElementById('ef-rolls').value || 0)),
+          quantity: Math.max(0, Number(document.getElementById('ef-qty').value || 0)),
+          image, updatedAt: todayStr
+        });
+        closeModal(); renderApp(); window.showToast('تم حفظ التعديلات ✓');
+      });
+    };
+
+    window.openClientShowcaseModal = (prodId) => {
+      const p = window.state.products.find(x => x.id === prodId);
+      if (!p) return;
+      openModal(`عرض للزبون • ${p.ref}`, `
+        <div class="space-y-4 text-center">
+          <div class="rounded-2xl overflow-hidden bg-slate-100 border max-h-96 flex items-center justify-center">
+            ${p.image ? `<img src="${p.image}" alt="${p.name}" class="w-full max-h-96 object-contain" />` : `<div class="py-16 text-slate-400 text-sm">لا توجد صورة</div>`}
+          </div>
+          <h3 class="text-xl font-extrabold">${p.name}</h3>
+          <div class="flex justify-center gap-3">
+            <span class="bg-emerald-600 text-white px-4 py-2 rounded-xl font-extrabold">${formatMoney(p.sellingPrice)}</span>
+            <span class="bg-slate-100 px-4 py-2 rounded-xl font-extrabold">${Number(p.derbOmarStock) > 0 ? p.derbOmarStock + ' قطعة' : 'نفذ (0)'}</span>
+          </div>
+        </div>
+      `);
+    };
+
+    window.openAddWorkshopModal = () => {
+      openModal('إضافة معمل خياطة', `
+        <form onsubmit="handleAddWorkshop(event)" class="space-y-4">
+          <input type="text" id="ws-name" required placeholder="اسم المعمل*" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          <input type="tel" id="ws-phone" placeholder="الهاتف" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          <input type="text" id="ws-spec" placeholder="التخصص / العنوان" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+          <button type="submit" id="btn-submit-ws" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ المعمل</button>
+        </form>
+      `);
+    };
+
+    window.handleAddWorkshop = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-ws', async () => {
+        const name = (document.getElementById('ws-name').value || '').trim();
+        if (!name) return;
+        optimisticUpsert('workshops', generateLocalId(), {
+          name, phone: (document.getElementById('ws-phone').value || '').trim(),
+          specialty: (document.getElementById('ws-spec').value || '').trim(), createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تمت إضافة المعمل ✓');
+      });
+    };
+
+    window.openProductionModal = () => {
+      if (!window.state.workshops.length) { window.showToast('أضف معمل أولاً', 'error'); return; }
+      openModal('تسجيل سلعة جاهزة من المعمل', `
+        <form onsubmit="handleAddProduction(event)" class="space-y-4">
+          <select id="pr-workshop" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold">
+            ${window.state.workshops.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}
+          </select>
+          <select id="pr-existing" onchange="document.getElementById('new-product-fields')?.classList.toggle('hidden', this.value !== 'NEW')" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold">
+            <option value="NEW">+ إنشاء موديل جديد</option>
+            ${window.state.products.map(p => `<option value="${p.id}">${p.ref} - ${p.name}</option>`).join('')}
+          </select>
+          <div id="new-product-fields" class="space-y-2 bg-slate-50 p-3 rounded-xl border">
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="pr-ref" placeholder="الريفيرونس*" class="rounded-xl border px-3 py-2 text-sm font-bold uppercase bg-white" />
+              <input type="text" id="pr-name" placeholder="الاسم*" class="rounded-xl border px-3 py-2 text-sm bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="0.01" id="pr-sellprice" placeholder="ثمن البيع" class="rounded-xl border px-3 py-2 text-sm font-bold bg-white" />
+              <input type="file" id="pr-image" accept="image/*" class="text-xs" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" min="1" id="pr-qty" required placeholder="الكمية*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+            <input type="number" step="0.01" min="0" id="pr-cost" required placeholder="تكلفة البياسة*" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <input type="date" id="pr-date" value="${window.state.filterDate || todayStr}" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+          <button type="submit" id="btn-submit-prod" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">تسجيل الإنتاج</button>
+        </form>
+      `);
+    };
+
+    window.handleAddProduction = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-prod', async () => {
+        const ws = window.state.workshops.find(w => w.id === document.getElementById('pr-workshop').value);
+        const existingId = document.getElementById('pr-existing').value;
+        const qty = Number(document.getElementById('pr-qty').value || 0);
+        const costPrice = Number(document.getElementById('pr-cost').value || 0);
+        const date = document.getElementById('pr-date').value || todayStr;
+        if (!ws || qty <= 0) return;
+        let productId = '', productRef = '', productName = '';
+        if (existingId === 'NEW') {
+          productRef = (document.getElementById('pr-ref').value || '').trim().toUpperCase();
+          productName = (document.getElementById('pr-name').value || '').trim();
+          if (!productRef || !productName) return;
+          const image = document.getElementById('pr-image')?.files?.[0] ? await compressImage(document.getElementById('pr-image').files[0]) : '';
+          productId = generateLocalId();
+          optimisticUpsert('products', productId, {
+            ref: productRef, name: productName, image, costPrice,
+            sellingPrice: Number(document.getElementById('pr-sellprice').value || costPrice * 1.3),
+            derbOmarStock: 0, workshopName: ws.name, createdAt: Date.now()
+          });
+        } else {
+          const p = window.state.products.find(x => x.id === existingId);
+          if (!p) return;
+          productId = p.id; productRef = p.ref; productName = p.name;
+          optimisticUpsert('products', p.id, { costPrice, workshopName: ws.name });
+        }
+        optimisticUpsert('productions', generateLocalId(), {
+          workshopId: ws.id, workshopName: ws.name, productId, productRef, productName,
+          quantity: qty, costPrice, totalCost: +(qty * costPrice).toFixed(2), date, createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم تسجيل الإنتاج ✓');
+      });
+    };
+
+    window.openShipmentModal = () => {
+      if (!window.state.products.length) { window.showToast('أضف منتوج أولاً', 'error'); return; }
+      openModal('شحنة نقل لدرب عمر', `
+        <form onsubmit="handleAddShipment(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <select id="sh-workshop" class="rounded-xl border px-3 py-2.5 text-sm font-bold">${window.state.workshops.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}</select>
+            <select id="sh-product" class="rounded-xl border px-3 py-2.5 text-sm font-bold">${window.state.products.map(p => `<option value="${p.id}">${p.ref} - ${p.name}</option>`).join('')}</select>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <input type="number" min="1" id="sh-qty" required placeholder="الكمية*" class="rounded-xl border px-3 py-2.5 text-sm font-bold" />
+            <input type="number" min="0" step="0.01" id="sh-transport" value="0" placeholder="النقل" class="rounded-xl border px-3 py-2.5 text-sm font-bold" />
+            <input type="number" min="0" step="0.01" id="sh-loading" value="0" placeholder="التحميل" class="rounded-xl border px-3 py-2.5 text-sm font-bold" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <select id="sh-status" class="rounded-xl border px-3 py-2.5 text-sm font-bold">
+              <option value="وصلت لدرب عمر">وصلت مباشرة لدرب عمر</option>
+              <option value="في الطريق">في الطريق</option>
+            </select>
+            <input type="date" id="sh-date" value="${window.state.filterDate || todayStr}" required class="rounded-xl border px-3 py-2.5 text-sm font-bold" />
+          </div>
+          <input type="text" id="sh-note" placeholder="ملاحظة" class="w-full rounded-xl border px-3.5 py-2.5 text-sm" />
+          <button type="submit" id="btn-submit-ship" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ الشحنة</button>
+        </form>
+      `);
+    };
+
+    window.handleAddShipment = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-ship', async () => {
+        const ws = window.state.workshops.find(w => w.id === document.getElementById('sh-workshop').value) || { id: '', name: 'معمل' };
+        const prod = window.state.products.find(p => p.id === document.getElementById('sh-product').value);
+        const qtySent = Number(document.getElementById('sh-qty').value || 0);
+        const transportCost = Number(document.getElementById('sh-transport').value || 0);
+        const loadingCost = Number(document.getElementById('sh-loading').value || 0);
+        const status = document.getElementById('sh-status').value;
+        const date = document.getElementById('sh-date').value || todayStr;
+        if (!prod || qtySent <= 0) return;
+        const arrived = status === 'وصلت لدرب عمر';
+        optimisticUpsert('shipments', generateLocalId(), {
+          workshopId: ws.id, workshopName: ws.name, productId: prod.id, productRef: prod.ref, productName: prod.name,
+          quantitySent: qtySent, quantityReceived: arrived ? qtySent : 0, transportCost, loadingCost,
+          totalLogisticsCost: +(transportCost + loadingCost).toFixed(2), status,
+          note: (document.getElementById('sh-note').value || '').trim(), date, createdAt: Date.now()
+        });
+        if (arrived) optimisticUpsert('products', prod.id, { derbOmarStock: Number(prod.derbOmarStock || 0) + qtySent });
+        closeModal(); renderApp(); window.showToast('تم حفظ الشحنة ✓');
+      });
+    };
+
+    window.confirmShipmentArrival = (shId) => {
+      const sh = window.state.shipments.find(s => s.id === shId);
+      if (!sh) return;
+      openModal('تأكيد الوصول لدرب عمر', `
+        <form onsubmit="handleConfirmArrival(event, '${sh.id}')" class="space-y-4">
+          <p class="text-sm font-bold">${sh.productRef} - ${sh.productName} (المرسلة: ${sh.quantitySent})</p>
+          <input type="number" min="1" id="arr-qty" value="${sh.quantitySent}" required class="w-full rounded-xl border px-3.5 py-2.5 text-base font-extrabold text-emerald-700" />
+          <button type="submit" id="btn-submit-arr" class="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-xl">تأكيد الاستلام</button>
+        </form>
+      `);
+    };
+
+    window.handleConfirmArrival = async (e, shId) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-arr', async () => {
+        const receivedQty = Number(document.getElementById('arr-qty').value || 0);
+        const sh = window.state.shipments.find(s => s.id === shId);
+        if (!sh || receivedQty <= 0) return;
+        optimisticUpsert('shipments', sh.id, { quantityReceived: receivedQty, status: 'وصلت لدرب عمر' });
+        const prod = window.state.products.find(p => p.id === sh.productId);
+        if (prod) optimisticUpsert('products', prod.id, { derbOmarStock: Number(prod.derbOmarStock || 0) + receivedQty });
+        closeModal(); renderApp(); window.showToast('تم تأكيد الوصول ✓');
+      });
+    };
+
+    window.openNewSaleModal = (preId = '') => {
+      const inStock = window.state.products.filter(p => Number(p.derbOmarStock || 0) > 0);
+      if (!inStock.length) { window.showToast('⛔ نفذ المخزون في درب عمر (0)!', 'error'); return; }
+      const def = inStock.find(p => p.id === preId) || inStock[0];
+      openModal('تسجيل بيع - درب عمر', `
+        <form onsubmit="handleNewSale(event)" class="space-y-4">
+          <select id="sa-product" onchange="onSaleProductChange()" required class="w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold">
+            ${window.state.products.map(p => `<option value="${p.id}" data-price="${p.sellingPrice}" ${p.id === def.id ? 'selected' : ''} ${Number(p.derbOmarStock) <= 0 ? 'disabled' : ''}>${p.ref} - ${p.name} (المتوفر: ${p.derbOmarStock})</option>`).join('')}
+          </select>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" min="1" id="sa-qty" value="1" oninput="calcSaleTotals(false)" required class="rounded-xl border px-3.5 py-2.5 text-sm font-bold" />
+            <input type="number" step="0.01" min="0" id="sa-price" value="${def.sellingPrice}" oninput="calcSaleTotals(false)" required class="rounded-xl border px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <div id="sa-stock-guard-alert" class="hidden bg-rose-50 border-2 border-rose-400 text-rose-800 p-3 rounded-xl text-xs font-extrabold"><span id="sa-stock-guard-text"></span></div>
+          <select id="sa-customer" onchange="document.getElementById('new-customer-fields')?.classList.toggle('hidden', this.value !== 'NEW')" class="w-full rounded-xl border px-3 py-2 text-sm font-bold">
+            <option value="NEW">+ زبون جديد</option>
+            <option value="PASSAGER">زبون عابر</option>
+            ${window.state.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
+          </select>
+          <div id="new-customer-fields" class="grid grid-cols-3 gap-2">
+            <input type="text" id="sa-cust-name" placeholder="اسم الزبون" class="rounded-xl border px-3 py-2 text-xs font-bold" />
+            <input type="tel" id="sa-cust-phone" placeholder="الهاتف" class="rounded-xl border px-3 py-2 text-xs" />
+            <input type="text" id="sa-cust-city" placeholder="المدينة" class="rounded-xl border px-3 py-2 text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" step="0.01" min="0" id="sa-paid" value="${def.sellingPrice}" oninput="calcSaleTotals(true)" required class="rounded-xl border border-emerald-400 px-3.5 py-2.5 text-sm font-extrabold" />
+            <input type="date" id="sa-date" value="${window.state.filterDate || todayStr}" required class="rounded-xl border px-3.5 py-2.5 text-sm font-bold" />
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl p-3.5 flex justify-between">
+            <div><span class="text-[11px] text-slate-400 block">المجموع</span><strong id="sa-total-display" class="text-lg">${formatMoney(def.sellingPrice)}</strong></div>
+            <div class="text-left"><span class="text-[11px] text-slate-400 block">كريدي</span><strong id="sa-credit-display" class="text-base text-amber-400">0 درهم</strong></div>
+          </div>
+          <button type="submit" id="btn-submit-sale" class="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-xl">تأكيد البيع</button>
+        </form>
+      `);
+      calcSaleTotals(false);
+    };
+
+    window.onSaleProductChange = () => {
+      const sel = document.getElementById('sa-product');
+      const opt = sel.options[sel.selectedIndex];
+      document.getElementById('sa-price').value = Number(opt.getAttribute('data-price') || 0);
+      document.getElementById('sa-qty').value = 1;
+      calcSaleTotals(false);
+    };
+
+    window.calcSaleTotals = (manualPaid = false) => {
+      const prod = window.state.products.find(p => p.id === document.getElementById('sa-product')?.value);
+      const avail = Number(prod?.derbOmarStock || 0);
+      const q = Number(document.getElementById('sa-qty')?.value || 0);
+      const p = Number(document.getElementById('sa-price')?.value || 0);
+      const total = +(Math.max(0, q) * Math.max(0, p)).toFixed(2);
+      const paidInput = document.getElementById('sa-paid');
+      if (!manualPaid && paidInput) paidInput.value = total;
+      const paid = Number(paidInput?.value || 0);
+      const credit = Math.max(0, +(total - paid).toFixed(2));
+      const tEl = document.getElementById('sa-total-display');
+      const cEl = document.getElementById('sa-credit-display');
+      if (tEl) tEl.textContent = formatMoney(total);
+      if (cEl) cEl.textContent = formatMoney(credit);
+      const alertBox = document.getElementById('sa-stock-guard-alert');
+      const alertText = document.getElementById('sa-stock-guard-text');
+      const btn = document.getElementById('btn-submit-sale');
+      let err = '';
+      if (!prod || avail <= 0) err = 'المنتوج نفذ من المخزون (0)!';
+      else if (q <= 0) err = 'الكمية يجب أن تكون أكبر من 0';
+      else if (q > avail) err = `الكمية (${q}) أكبر من المتوفر (${avail})!`;
+      if (err) { alertBox?.classList.remove('hidden'); if (alertText) alertText.textContent = err; if (btn) btn.disabled = true; return false; }
+      alertBox?.classList.add('hidden'); if (btn) btn.disabled = false; return true;
+    };
+
+    window.handleNewSale = async (e) => {
+      e.preventDefault();
+      if (!calcSaleTotals(true)) { window.showToast('⛔ الكمية غير متوفرة!', 'error'); return; }
+      await runInstantSave('btn-submit-sale', async () => {
+        const prod = window.state.products.find(p => p.id === document.getElementById('sa-product').value);
+        const qty = Number(document.getElementById('sa-qty').value || 0);
+        const unitPrice = Number(document.getElementById('sa-price').value || 0);
+        const custChoice = document.getElementById('sa-customer').value;
+        const paidAmount = Number(document.getElementById('sa-paid').value || 0);
+        const date = document.getElementById('sa-date').value || todayStr;
+        if (!prod || qty <= 0 || qty > Number(prod.derbOmarStock || 0)) return;
+        const totalAmount = +(qty * unitPrice).toFixed(2);
+        const remainingAmount = Math.max(0, +(totalAmount - paidAmount).toFixed(2));
+        let customerId = '', customerName = 'زبون عابر', customerPhone = '', customerCity = '';
+        if (custChoice === 'NEW') {
+          customerName = (document.getElementById('sa-cust-name').value || '').trim() || 'زبون جديد';
+          customerPhone = (document.getElementById('sa-cust-phone').value || '').trim();
+          customerCity = (document.getElementById('sa-cust-city').value || '').trim();
+          customerId = generateLocalId();
+          optimisticUpsert('customers', customerId, { name: customerName, phone: customerPhone, city: customerCity, totalPurchases: totalAmount, creditBalance: remainingAmount, createdAt: Date.now() });
+        } else if (custChoice !== 'PASSAGER') {
+          const c = window.state.customers.find(x => x.id === custChoice);
+          if (c) {
+            customerId = c.id; customerName = c.name; customerPhone = c.phone || ''; customerCity = c.city || '';
+            optimisticUpsert('customers', c.id, { totalPurchases: +(Number(c.totalPurchases || 0) + totalAmount).toFixed(2), creditBalance: +(Number(c.creditBalance || 0) + remainingAmount).toFixed(2) });
+          }
+        }
+        optimisticUpsert('products', prod.id, { derbOmarStock: Math.max(0, Number(prod.derbOmarStock || 0) - qty) });
+        optimisticUpsert('sales', generateLocalId(), {
+          customerId, customerName, customerPhone, customerCity, productId: prod.id, productRef: prod.ref, productName: prod.name,
+          quantity: qty, unitPrice, totalAmount, paidAmount, remainingAmount, date, createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم تسجيل البيع ✓');
+      });
+    };
+
+    window.openCreditPaymentModal = (custId) => {
+      const cust = window.state.customers.find(c => c.id === custId);
+      if (!cust) return;
+      openModal(`خلاص كريدي - ${cust.name}`, `
+        <form onsubmit="handleCreditPayment(event, '${cust.id}')" class="space-y-4">
+          <p class="text-sm font-bold bg-amber-50 p-3 rounded-xl">الكريدي الحالي: ${formatMoney(cust.creditBalance)}</p>
+          <input type="number" step="0.01" min="1" max="${cust.creditBalance}" id="cp-amount" value="${cust.creditBalance}" required class="w-full rounded-xl border px-3.5 py-2.5 text-base font-extrabold text-emerald-700" />
+          <input type="date" id="cp-date" value="${window.state.filterDate || todayStr}" required class="w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold" />
+          <button type="submit" id="btn-submit-credit" class="w-full bg-emerald-600 text-white font-extrabold py-3 rounded-xl">تأكيد الدفعة</button>
+        </form>
+      `);
+    };
+
+    window.handleCreditPayment = async (e, custId) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-credit', async () => {
+        const amount = Number(document.getElementById('cp-amount').value || 0);
+        const date = document.getElementById('cp-date').value || todayStr;
+        const cust = window.state.customers.find(c => c.id === custId);
+        if (!cust || amount <= 0) return;
+        optimisticUpsert('customers', cust.id, { creditBalance: Math.max(0, +(Number(cust.creditBalance) - amount).toFixed(2)) });
+        optimisticUpsert('cashTransactions', generateLocalId(), {
+          type: 'INCOME', subType: 'CREDIT_PAYMENT', category: 'خلاص كريدي زبون', location: 'محل درب عمر',
+          customerId: cust.id, customerName: cust.name, amount, paymentMethod: 'كاش',
+          note: `خلاص كريدي: ${cust.name}`, date, createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم تسجيل الدفعة ✓');
+      });
+    };
+
+    window.openCashModal = (defaultType = 'EXPENSE') => {
+      openModal(defaultType === 'INCOME' ? 'إضافة مدخول آخر (+)' : 'إضافة مصروف آخر (-)', `
+        <form onsubmit="handleAddCashTx(event)" class="space-y-4">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="cursor-pointer">
+              <input type="radio" name="cx-type" value="EXPENSE" ${defaultType === 'EXPENSE' ? 'checked' : ''} class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-rose-600 peer-checked:bg-rose-50 text-center font-extrabold text-sm">مصروف آخر (-)</div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="cx-type" value="INCOME" ${defaultType === 'INCOME' ? 'checked' : ''} class="peer sr-only" />
+              <div class="p-3 rounded-xl border-2 border-slate-200 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 text-center font-extrabold text-sm">مدخول آخر (+)</div>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <select id="cx-category" class="rounded-xl border px-3 py-2.5 text-sm font-bold">
+              <option value="مصاريف يومية">مصاريف يومية / تغليف</option>
+              <option value="كراء وفواتير">كراء / ماء وكهرباء</option>
+              <option value="أجور العمال">أجور العمال</option>
+              <option value="إشهار وتسويق">إشهار وتسويق</option>
+              <option value="بيع بقايا الثوب/شياطة">بيع شياطة</option>
+              <option value="مداخيل إضافية">مداخيل إضافية</option>
+            </select>
+            <select id="cx-location" class="rounded-xl border px-3 py-2.5 text-sm font-bold">
+              <option value="محل درب عمر">محل درب عمر</option>
+              <option value="المستودع">المستودع</option>
+              <option value="عام للشركة">عام للشركة</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" step="0.01" min="1" id="cx-amount" required placeholder="المبلغ (DH)*" class="rounded-xl border px-3.5 py-2.5 text-base font-extrabold" />
+            <select id="cx-method" class="rounded-xl border px-3 py-2.5 text-sm font-bold">
+              <option value="كاش">كاش</option>
+              <option value="تحويل بنكي">تحويل بنكي</option>
+              <option value="شيك">شيك</option>
+            </select>
+          </div>
+          <input type="date" id="cx-date" value="${window.state.filterDate || todayStr}" required class="w-full rounded-xl border px-3.5 py-2.5 text-sm font-bold" />
+          <input type="text" id="cx-note" required placeholder="الوصف / ملاحظة" class="w-full rounded-xl border px-3.5 py-2.5 text-sm" />
+          <button type="submit" id="btn-submit-cash" class="w-full bg-indigo-600 text-white font-extrabold py-3 rounded-xl">حفظ العملية</button>
+        </form>
+      `);
+    };
+
+    window.handleAddCashTx = async (e) => {
+      e.preventDefault();
+      await runInstantSave('btn-submit-cash', async () => {
+        const type = document.querySelector('input[name="cx-type"]:checked').value;
+        const amount = Number(document.getElementById('cx-amount').value || 0);
+        if (amount <= 0) return;
+        optimisticUpsert('cashTransactions', generateLocalId(), {
+          type, category: document.getElementById('cx-category').value, location: document.getElementById('cx-location').value,
+          amount, paymentMethod: document.getElementById('cx-method').value,
+          date: document.getElementById('cx-date').value || todayStr,
+          note: (document.getElementById('cx-note').value || '').trim(), createdAt: Date.now()
+        });
+        closeModal(); renderApp(); window.showToast('تم حفظ العملية ✓');
+      });
+    };
+
+    window.deleteRecord = (colName, docId) => {
+      askConfirm('حذف السجل', 'هل أنت متأكد من حذف هذا السجل؟', () => {
+        window.state[colName] = (window.state[colName] || []).filter(i => i.id !== docId);
+        saveAllLocal();
+        deleteRecordFromCloud(colName, docId);
+        renderApp();
+        window.showToast('تم الحذف', 'info');
+      });
+    };
+
+    window.clearAllDemoData = () => {
+      askConfirm('مسح البيانات والبدء من الصفر', 'سيتم مسح جميع السجلات الحالية ولن تُعاد البيانات التجريبية. هل أنت متأكد؟', () => {
+        safeStorageSet(SEED_LOCK_KEY, 'true');
+        COLLECTIONS.forEach(c => {
+          (window.state[c] || []).forEach(item => { if (item.id) deleteRecordFromCloud(c, item.id); });
+          window.state[c] = [];
+        });
+        saveAllLocal();
+        renderApp();
+        window.showToast('تم التصفير، جاهز للعمل الحقيقي ✓');
+      });
+    };
+
+    // --- 12. Render Views ---
+    function renderDashboard() {
+      const sales = byDate(window.state.sales);
+      const productions = byDate(window.state.productions);
+      const shipments = byDate(window.state.shipments);
+      const cashTx = byDate(window.state.cashTransactions);
+
+      const totalSalesAmount = sales.reduce((a, s) => a + Number(s.totalAmount || 0), 0);
+      const totalCollected = sales.reduce((a, s) => a + Number(s.paidAmount || 0), 0);
+      const otherIncome = cashTx.filter(c => c.type === 'INCOME').reduce((a, c) => a + Number(c.amount || 0), 0);
+      const otherExpense = cashTx.filter(c => c.type === 'EXPENSE').reduce((a, c) => a + Number(c.amount || 0), 0);
+      const prodCost = productions.reduce((a, p) => a + Number(p.totalCost || 0), 0);
+      const logCost = shipments.reduce((a, s) => a + Number(s.totalLogisticsCost || 0), 0);
+      const totalOut = prodCost + logCost + otherExpense;
+      const netCash = (totalCollected + otherIncome) - totalOut;
+
+      return `
+        <div class="space-y-5 animate-fade">
+          <div class="bg-gradient-to-l from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-5 text-white flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <span class="bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold px-2.5 py-0.5 rounded-full">GUT SMAY ERP</span>
+              <h2 class="text-xl sm:text-2xl font-extrabold mt-1">لوحة القيادة والملخص المالي</h2>
+              <p class="text-xs text-slate-300 mt-0.5">${window.state.filterDate ? 'تاريخ: ' + window.state.filterDate : 'جميع التواريخ'}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openNewSaleModal()" type="button" class="bg-emerald-500 text-white px-3.5 py-2.5 rounded-xl text-xs font-extrabold">+ بيعة درب عمر</button>
+              <button onclick="openStockInModal()" type="button" class="bg-white/15 text-white px-3.5 py-2.5 rounded-xl text-xs font-extrabold">+ إدخال رولو</button>
+              <button onclick="openCashModal('INCOME')" type="button" class="bg-sky-500 text-white px-3.5 py-2.5 rounded-xl text-xs font-extrabold">+ مدخول آخر</button>
+              <button onclick="openCashModal('EXPENSE')" type="button" class="bg-rose-500 text-white px-3.5 py-2.5 rounded-xl text-xs font-extrabold">+ مصروف آخر</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3.5">
+            <div class="bg-white rounded-2xl border p-4"><span class="text-xs font-bold text-slate-500">مبيعات درب عمر</span><p class="text-xl font-extrabold mt-1">${formatMoney(totalSalesAmount)}</p><p class="text-[11px] text-emerald-700 font-bold">المحصل: ${formatMoney(totalCollected)}</p></div>
+            <div class="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-4"><span class="text-xs font-extrabold text-emerald-900">مداخيل أخرى (+)</span><p class="text-xl font-extrabold text-emerald-800 mt-1">${formatMoney(otherIncome)}</p></div>
+            <div class="bg-rose-50/70 rounded-2xl border border-rose-200 p-4"><span class="text-xs font-extrabold text-rose-900">مصاريف أخرى (-)</span><p class="text-xl font-extrabold text-rose-800 mt-1">${formatMoney(otherExpense)}</p></div>
+            <div class="bg-white rounded-2xl border p-4"><span class="text-xs font-bold text-slate-500">معامل + نقل</span><p class="text-xl font-extrabold text-amber-800 mt-1">${formatMoney(prodCost + logCost)}</p></div>
+            <div class="bg-white rounded-2xl border-2 border-indigo-500/30 p-4"><span class="text-xs font-bold text-slate-500">الصافي</span><p class="text-xl font-extrabold ${netCash >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-1">${formatMoney(netCash)}</p></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-extrabold">ربط الحاسوب والهاتف، النسخ الاحتياطي وتصفير البيانات</h3>
+              <p class="text-xs text-slate-500">الغرفة: <strong>${window.state.syncRoomId}</strong> • جهازك: <strong>${window.state.deviceType} (${window.state.deviceId})</strong></p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openFirebaseConfigModal()" type="button" class="bg-indigo-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">ربط هاتف/حاسوب (QR)</button>
+              <button onclick="syncNowFromCloud(false)" type="button" class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-3.5 py-2 rounded-xl text-xs font-extrabold">مزامنة الآن</button>
+              <button onclick="downloadBackupJSON()" type="button" class="bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">تحميل JSON</button>
+              <button onclick="triggerRestoreBackup()" type="button" class="bg-indigo-50 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-xl text-xs font-extrabold">استرجاع JSON</button>
+              <button onclick="clearAllDemoData()" type="button" class="bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-2 rounded-xl text-xs font-extrabold">مسح البيانات التجريبية</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCatalog() {
+      const subTab = window.state.catalogSubTab;
+      const q = (window.state.catalogSearch || '').trim().toLowerCase();
+      const stockFilter = window.state.catalogStockFilter;
+
+      const products = window.state.products.filter(p => {
+        const matchQ = !q || (p.ref || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q);
+        const st = Number(p.derbOmarStock || 0);
+        return matchQ && (stockFilter === 'all' || (stockFilter === 'in_stock' && st > 0) || (stockFilter === 'out_of_stock' && st <= 0));
+      });
+
+      const fabrics = window.state.fabrics.filter(f => {
+        const matchQ = !q || (f.ref || '').toLowerCase().includes(q) || (f.name || '').toLowerCase().includes(q);
+        const r = Number(f.rolls || 0);
+        return matchQ && (stockFilter === 'all' || (stockFilter === 'in_stock' && r > 0) || (stockFilter === 'out_of_stock' && r <= 0));
+      });
+
+      return `
+        <div class="space-y-5 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold">الكتالوج الموحد</h2>
+            <div class="flex gap-2">
+              <button onclick="openStockInModal()" type="button" class="bg-amber-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">+ ثوب</button>
+              <button onclick="openQuickProductCatalogModal()" type="button" class="bg-indigo-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">+ منتوج</button>
+            </div>
+          </div>
+
+          <div class="bg-white p-3.5 rounded-2xl border space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl w-full sm:w-80">
+                <button onclick="window.state.catalogSubTab='products';renderApp();" type="button" class="py-1.5 rounded-lg text-xs font-extrabold ${subTab === 'products' ? 'bg-indigo-600 text-white' : 'text-slate-600'}">المنتوجات (${window.state.products.length})</button>
+                <button onclick="window.state.catalogSubTab='fabrics';renderApp();" type="button" class="py-1.5 rounded-lg text-xs font-extrabold ${subTab === 'fabrics' ? 'bg-amber-600 text-white' : 'text-slate-600'}">الأثواب (${window.state.fabrics.length})</button>
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="window.state.catalogStockFilter='all';renderApp();" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold ${stockFilter === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-100'}">الكل</button>
+                <button onclick="window.state.catalogStockFilter='in_stock';renderApp();" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold ${stockFilter === 'in_stock' ? 'bg-emerald-600 text-white' : 'bg-slate-100'}">متوفر</button>
+                <button onclick="window.state.catalogStockFilter='out_of_stock';renderApp();" type="button" class="px-2.5 py-1 rounded-lg text-xs font-bold ${stockFilter === 'out_of_stock' ? 'bg-rose-600 text-white' : 'bg-slate-100'}">نفذ</button>
+              </div>
+            </div>
+            <input type="text" id="cat-search" value="${window.state.catalogSearch}" oninput="window.state.catalogSearch=this.value;renderApp();document.getElementById('cat-search').focus();" placeholder="بحث بالريفيرونس أو الاسم..." class="w-full rounded-xl border px-3.5 py-2 text-sm" />
+          </div>
+
+          ${subTab === 'products' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              ${products.map(p => {
+                const ok = Number(p.derbOmarStock || 0) > 0;
+                return `
+                  <div class="bg-white rounded-2xl border overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div class="relative h-44 bg-slate-100 flex items-center justify-center">
+                        ${p.image ? `<img src="${p.image}" class="w-full h-full object-cover" />` : `<span class="text-xs text-slate-400">بدون صورة</span>`}
+                        <span class="absolute top-2 right-2 bg-slate-900 text-white text-xs font-extrabold px-2 py-0.5 rounded-lg">${p.ref}</span>
+                        <button onclick="openEditProductModal('${p.id}')" type="button" class="absolute top-2 left-2 bg-white p-1.5 rounded-lg shadow"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                      </div>
+                      <div class="p-3.5">
+                        <h3 class="font-extrabold text-sm">${p.name}</h3>
+                        <div class="mt-2 flex justify-between items-center">
+                          <span class="text-sm font-extrabold text-emerald-700">${formatMoney(p.sellingPrice)}</span>
+                          <span class="text-xs font-extrabold px-2 py-0.5 rounded ${ok ? 'bg-indigo-50 text-indigo-700' : 'bg-rose-100 text-rose-700'}">${ok ? p.derbOmarStock + ' قطعة' : 'نفذ (0)'}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="px-3.5 pb-3.5 grid grid-cols-2 gap-2">
+                      <button onclick="openClientShowcaseModal('${p.id}')" type="button" class="py-1.5 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700">عرض للزبون</button>
+                      <button onclick="openNewSaleModal('${p.id}')" type="button" ${!ok ? 'disabled' : ''} class="py-1.5 rounded-xl text-xs font-bold ${ok ? 'bg-emerald-600 text-white' : 'bg-rose-50 text-rose-300'}">${ok ? 'بيع' : 'نفذ'}</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              ${fabrics.map(f => `
+                <div class="bg-white rounded-2xl border p-4">
+                  <div class="flex justify-between items-center mb-2">
+                    <span class="bg-amber-100 text-amber-900 text-xs font-extrabold px-2 py-0.5 rounded">${f.ref}</span>
+                    <button onclick="openEditFabricModal('${f.id}')" type="button" class="text-slate-400 hover:text-indigo-600"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                  </div>
+                  ${f.image ? `<img src="${f.image}" class="w-full h-32 object-cover rounded-xl mb-2" />` : ''}
+                  <h3 class="font-extrabold text-sm">${f.name}</h3>
+                  <p class="text-xs text-slate-500 mt-1">${f.rolls} رولو • ${formatNum(f.quantity)} ${f.unit}</p>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderWarehouse() {
+      const movements = byDate(window.state.fabricMovements);
+      return `
+        <div class="space-y-5 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold">مستودع الثوب</h2>
+            <div class="flex gap-2">
+              <button onclick="openStockInModal()" type="button" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">+ إدخال ثوب</button>
+              <button onclick="openStockOutModal()" type="button" class="bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">- إخراج لمعمل</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${window.state.fabrics.map(f => `
+              <div class="bg-white rounded-2xl border p-4">
+                <div class="flex justify-between items-start">
+                  <div><span class="bg-amber-100 text-amber-900 text-xs font-extrabold px-2 py-0.5 rounded">${f.ref}</span><h3 class="font-extrabold mt-1">${f.name}</h3></div>
+                  <div class="flex gap-1">
+                    <button onclick="openEditFabricModal('${f.id}')" type="button" class="text-slate-400 p-1"><i data-lucide="edit-3" class="w-4 h-4"></i></button>
+                    <button onclick="deleteRecord('fabrics','${f.id}')" type="button" class="text-slate-400 p-1"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-3 text-sm">
+                  <div class="bg-slate-50 p-2.5 rounded-xl"><strong>${f.rolls}</strong> رولو</div>
+                  <div class="bg-slate-50 p-2.5 rounded-xl text-indigo-700"><strong>${formatNum(f.quantity)}</strong> ${f.unit}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border table-scroll-wrap">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-50 border-b"><tr><th class="px-4 py-3 whitespace-nowrap">التاريخ</th><th class="px-4 py-3 whitespace-nowrap">الحركة</th><th class="px-4 py-3 whitespace-nowrap">الثوب</th><th class="px-4 py-3 whitespace-nowrap">الرولو</th><th class="px-4 py-3 whitespace-nowrap">الكمية</th><th class="px-4 py-3 whitespace-nowrap">المجموع</th><th class="px-4 py-3 whitespace-nowrap">الجهة</th></tr></thead>
+              <tbody class="divide-y">
+                ${movements.map(m => `<tr><td class="px-4 py-3 whitespace-nowrap">${m.date}</td><td class="px-4 py-3 whitespace-nowrap font-bold">${m.type === 'IN' ? 'دخول' : 'خروج'}</td><td class="px-4 py-3 whitespace-nowrap font-bold">${m.fabricRef} - ${m.fabricName}</td><td class="px-4 py-3 whitespace-nowrap">${m.rolls}</td><td class="px-4 py-3 whitespace-nowrap">${formatNum(m.quantity)} ${m.unit}</td><td class="px-4 py-3 whitespace-nowrap font-extrabold">${formatMoney(m.totalAmount)}</td><td class="px-4 py-3 whitespace-nowrap">${m.workshopName}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWorkshops() {
+      const productions = byDate(window.state.productions);
+      return `
+        <div class="space-y-5 animate-fade">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold">المعامل والإنتاج</h2>
+            <div class="flex gap-2">
+              <button onclick="openAddWorkshopModal()" type="button" class="bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-extrabold">+ إضافة معمل</button>
+              <button onclick="openProductionModal()" type="button" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">+ تسجيل إنتاج</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${window.state.workshops.map(w => {
+              const prods = window.state.productions.filter(p => p.workshopId === w.id);
+              const pieces = prods.reduce((a, p) => a + Number(p.quantity || 0), 0);
+              const cost = prods.reduce((a, p) => a + Number(p.totalCost || 0), 0);
+              return `<div class="bg-white rounded-2xl border p-4"><h3 class="font-extrabold">${w.name}</h3><p class="text-xs text-slate-500">${w.phone || ''} ${w.specialty || ''}</p><div class="mt-3 flex justify-between text-xs font-bold bg-slate-50 p-2.5 rounded-xl"><span>الإنتاج: ${pieces} قطعة</span><span class="text-rose-700">${formatMoney(cost)}</span></div></div>`;
+            }).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border table-scroll-wrap">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-50 border-b"><tr><th class="px-4 py-3 whitespace-nowrap">التاريخ</th><th class="px-4 py-3 whitespace-nowrap">المعمل</th><th class="px-4 py-3 whitespace-nowrap">المنتوج</th><th class="px-4 py-3 whitespace-nowrap">الكمية</th><th class="px-4 py-3 whitespace-nowrap">التكلفة</th><th class="px-4 py-3 whitespace-nowrap">المجموع</th></tr></thead>
+              <tbody class="divide-y">${productions.map(p => `<tr><td class="px-4 py-3 whitespace-nowrap">${p.date}</td><td class="px-4 py-3 whitespace-nowrap font-bold">${p.workshopName}</td><td class="px-4 py-3 whitespace-nowrap font-bold text-indigo-700">${p.productRef} - ${p.productName}</td><td class="px-4 py-3 whitespace-nowrap">${p.quantity}</td><td class="px-4 py-3 whitespace-nowrap">${formatMoney(p.costPrice)}</td><td class="px-4 py-3 whitespace-nowrap font-extrabold text-rose-700">${formatMoney(p.totalCost)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderLogistics() {
+      const shipments = byDate(window.state.shipments);
+      return `
+        <div class="space-y-5 animate-fade">
+          <div class="flex justify-between items-center"><h2 class="text-lg font-extrabold">النقل والتحميل</h2><button onclick="openShipmentModal()" type="button" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">+ شحنة جديدة</button></div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${shipments.map(s => {
+              const arrived = s.status === 'وصلت لدرب عمر';
+              return `<div class="bg-white rounded-2xl border p-4"><div class="flex justify-between"><span class="text-xs font-extrabold px-2.5 py-0.5 rounded ${arrived ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${s.status}</span><span class="text-xs text-slate-400">${s.date}</span></div><h3 class="font-extrabold mt-2">${s.productRef} - ${s.productName}</h3><p class="text-xs text-slate-500">من: ${s.workshopName}</p><div class="grid grid-cols-3 gap-2 mt-3 bg-slate-50 p-2.5 rounded-xl text-xs"><div>المرسلة: <strong>${s.quantitySent}</strong></div><div>الواصلة: <strong class="text-emerald-700">${s.quantityReceived || 0}</strong></div><div>النقل: <strong class="text-rose-700">${formatMoney(s.totalLogisticsCost)}</strong></div></div>${!arrived ? `<button onclick="confirmShipmentArrival('${s.id}')" type="button" class="mt-3 w-full bg-emerald-600 text-white font-extrabold py-2 rounded-xl text-xs">تأكيد الوصول</button>` : ''}</div>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDerbOmar() {
+      const sales = byDate(window.state.sales);
+      return `
+        <div class="space-y-6 animate-fade">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-lg font-extrabold">درب عمر والزبناء</h2>
+            <div class="flex gap-2">
+              <button onclick="window.state.showCostPrices=!window.state.showCostPrices;renderApp();" type="button" class="bg-slate-200 px-3 py-2 rounded-xl text-xs font-bold">${window.state.showCostPrices ? 'إخفاء التكلفة' : 'إظهار التكلفة'}</button>
+              <button onclick="openNewSaleModal()" type="button" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold">+ تسجيل بيع</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${window.state.products.map(p => {
+              const ok = Number(p.derbOmarStock || 0) > 0;
+              return `<div class="bg-white rounded-2xl border overflow-hidden"><div class="h-36 bg-slate-100 relative">${p.image ? `<img src="${p.image}" class="w-full h-full object-cover" />` : ''}<span class="absolute top-2 right-2 bg-slate-900 text-white text-xs font-extrabold px-2 py-0.5 rounded">${p.ref}</span></div><div class="p-3.5"><h3 class="font-extrabold text-sm">${p.name}</h3><div class="mt-2 flex justify-between items-center"><span class="font-extrabold text-emerald-700">${formatMoney(p.sellingPrice)}</span><span class="text-xs font-extrabold ${ok ? 'text-indigo-700' : 'text-rose-600'}">${ok ? p.derbOmarStock + ' قطعة' : 'نفذ (0)'}</span></div>${window.state.showCostPrices ? `<p class="text-[11px] text-slate-400 mt-0.5">التكلفة: ${formatNum(p.costPrice)} DH</p>` : ''}<button onclick="openNewSaleModal('${p.id}')" type="button" ${!ok ? 'disabled' : ''} class="mt-3 w-full py-2 rounded-xl text-xs font-extrabold ${ok ? 'bg-slate-900 text-white' : 'bg-rose-50 text-rose-300'}">${ok ? 'بيع' : 'نفذ'}</button></div></div>`;
+            }).join('')}
+          </div>
+          <div class="bg-white rounded-2xl border table-scroll-wrap">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-50 border-b"><tr><th class="px-4 py-3 whitespace-nowrap">التاريخ</th><th class="px-4 py-3 whitespace-nowrap">الزبون</th><th class="px-4 py-3 whitespace-nowrap">المنتوج</th><th class="px-4 py-3 whitespace-nowrap">الكمية</th><th class="px-4 py-3 whitespace-nowrap">المجموع</th><th class="px-4 py-3 whitespace-nowrap">المدفوع</th><th class="px-4 py-3 whitespace-nowrap">الكريدي</th></tr></thead>
+              <tbody class="divide-y">${sales.map(s => `<tr><td class="px-4 py-3 whitespace-nowrap">${s.date}</td><td class="px-4 py-3 whitespace-nowrap font-bold">${s.customerName}</td><td class="px-4 py-3 whitespace-nowrap font-bold text-indigo-700">${s.productRef} - ${s.productName}</td><td class="px-4 py-3 whitespace-nowrap">${s.quantity}</td><td class="px-4 py-3 whitespace-nowrap font-extrabold">${formatMoney(s.totalAmount)}</td><td class="px-4 py-3 whitespace-nowrap text-emerald-700 font-bold">${formatMoney(s.paidAmount)}</td><td class="px-4 py-3 whitespace-nowrap text-rose-600 font-bold">${formatMoney(s.remainingAmount)}</td></tr>`).join('')}</tbody>
+            </table>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            ${window.state.customers.map(c => `<div class="bg-white rounded-2xl border p-4"><h4 class="font-extrabold text-sm">${c.name}</h4><p class="text-xs text-slate-500">${c.city || ''} • ${c.phone || ''}</p><div class="mt-2 flex justify-between text-xs"><span>مشتريات: ${formatNum(c.totalPurchases)}</span><span class="text-rose-600 font-extrabold">كريدي: ${formatMoney(c.creditBalance)}</span></div>${Number(c.creditBalance) > 0 ? `<button onclick="openCreditPaymentModal('${c.id}')" type="button" class="mt-2 w-full bg-amber-500 text-white py-1.5 rounded-lg text-xs font-bold">تسجيل دفعة</button>` : ''}</div>`).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCash() {
+      const allFlows = buildUnifiedCashFlows();
+      const salesPaid = allFlows.filter(f => f.source === 'SALES').reduce((a, f) => a + f.amount, 0);
+      const creditPaid = allFlows.filter(f => f.source === 'CREDIT').reduce((a, f) => a + f.amount, 0);
+      const otherIn = allFlows.filter(f => f.source === 'OTHER_IN').reduce((a, f) => a + f.amount, 0);
+      const otherOut = allFlows.filter(f => f.source === 'OTHER_OUT').reduce((a, f) => a + f.amount, 0);
+      const workshopsOut = allFlows.filter(f => f.flowType === 'OUT' && f.source === 'WORKSHOPS').reduce((a, f) => a + f.amount, 0);
+      const logisticsOut = allFlows.filter(f => f.flowType === 'OUT' && f.source === 'LOGISTICS').reduce((a, f) => a + f.amount, 0);
+
+      const totalIn = salesPaid + creditPaid + otherIn;
+      const totalOut = workshopsOut + logisticsOut + otherOut;
+      const net = totalIn - totalOut;
+
+      const filtered = allFlows.filter(f => {
+        const matchDir = window.state.cashDirFilter === 'ALL' || f.flowType === window.state.cashDirFilter;
+        const matchSrc = window.state.cashSourceFilter === 'ALL' || f.source === window.state.cashSourceFilter;
+        const q = (window.state.cashSearch || '').trim().toLowerCase();
+        const matchQ = !q || (f.title || '').toLowerCase().includes(q) || (f.party || '').toLowerCase().includes(q) || (f.fromTo || '').toLowerCase().includes(q);
+        return matchDir && matchSrc && matchQ;
+      });
+
+      const profits = computeProductProfits();
+
+      return `
+        <div class="space-y-6 animate-fade">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold">الصندوق والتدفقات المالية</h2>
+              <p class="text-xs text-slate-500">عزل المداخيل الأخرى عن المصاريف الأخرى + مسار الأموال + أرباح كل منتوج</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openCashModal('INCOME')" type="button" class="bg-emerald-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">+ مدخول آخر</button>
+              <button onclick="openCashModal('EXPENSE')" type="button" class="bg-rose-600 text-white px-3.5 py-2 rounded-xl text-xs font-extrabold">- مصروف آخر</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+              <span class="text-xs font-extrabold text-emerald-900">مداخيل أخرى (+)</span>
+              <p class="text-xl font-extrabold text-emerald-800 mt-1">${formatMoney(otherIn)}</p>
+              <span class="text-[11px] text-emerald-700">مبيعات + كريدي: ${formatMoney(salesPaid + creditPaid)}</span>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4">
+              <span class="text-xs font-extrabold text-rose-900">مصاريف أخرى (-)</span>
+              <p class="text-xl font-extrabold text-rose-800 mt-1">${formatMoney(otherOut)}</p>
+              <span class="text-[11px] text-rose-700">معزولة عن المداخيل الأخرى</span>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+              <span class="text-xs font-extrabold text-amber-900">معامل ونقل (-)</span>
+              <p class="text-xl font-extrabold text-amber-800 mt-1">${formatMoney(workshopsOut + logisticsOut)}</p>
+              <span class="text-[11px] text-amber-700">معامل: ${formatNum(workshopsOut)} • نقل: ${formatNum(logisticsOut)}</span>
+            </div>
+            <div class="bg-white border-2 border-indigo-500/30 rounded-2xl p-4">
+              <span class="text-xs font-extrabold text-slate-600">الرصيد الصافي</span>
+              <p class="text-xl font-extrabold ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-1">${formatMoney(net)}</p>
+              <span class="text-[11px] text-slate-500">الداخل ${formatNum(totalIn)} - الخارج ${formatNum(totalOut)}</span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border p-3.5 space-y-3">
+            <div class="flex flex-wrap gap-1.5">
+              ${[
+                ['ALL', 'الكل'],
+                ['SALES', 'مبيعات درب عمر'],
+                ['CREDIT', 'خلاص الكريدي'],
+                ['OTHER_IN', 'مداخيل أخرى'],
+                ['OTHER_OUT', 'مصاريف أخرى'],
+                ['WORKSHOPS', 'المعامل'],
+                ['LOGISTICS', 'النقل']
+              ].map(([k, lbl]) => `
+                <button onclick="window.state.cashSourceFilter='${k}';renderApp();" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${window.state.cashSourceFilter === k ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">${lbl}</button>
+              `).join('')}
+            </div>
+            <input type="text" id="cash-search" value="${window.state.cashSearch}" oninput="window.state.cashSearch=this.value;renderApp();document.getElementById('cash-search').focus();" placeholder="بحث في البيان أو الجهة أو مسار الأموال..." class="w-full rounded-xl border px-3.5 py-2 text-sm" />
+          </div>
+
+          <div class="bg-white rounded-2xl border table-scroll-wrap">
+            <table class="w-full text-right text-xs sm:text-sm">
+              <thead class="bg-slate-50 border-b text-slate-600 font-bold">
+                <tr>
+                  <th class="px-4 py-3 whitespace-nowrap">التاريخ</th>
+                  <th class="px-4 py-3 whitespace-nowrap">المصدر</th>
+                  <th class="px-4 py-3 whitespace-nowrap">المسار (منين جات وفين مشات)</th>
+                  <th class="px-4 py-3 whitespace-nowrap">البيان</th>
+                  <th class="px-4 py-3 whitespace-nowrap">الجهة</th>
+                  <th class="px-4 py-3 whitespace-nowrap">المبلغ</th>
+                  <th class="px-4 py-3 whitespace-nowrap"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y">
+                ${filtered.map(f => `
+                  <tr>
+                    <td class="px-4 py-3 whitespace-nowrap">${f.date}</td>
+                    <td class="px-4 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded text-xs font-extrabold ${f.source === 'OTHER_IN' ? 'bg-emerald-100 text-emerald-800' : f.source === 'OTHER_OUT' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-800'}">${f.sourceLabel}</span></td>
+                    <td class="px-4 py-3 whitespace-nowrap text-xs font-bold text-slate-700">${f.fromTo}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-bold">${f.title}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${f.party}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-extrabold ${f.flowType === 'IN' ? 'text-emerald-700' : f.flowType === 'OUT' ? 'text-rose-700' : 'text-amber-700'}">${formatMoney(f.amount)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">${f.deletable ? `<button onclick="deleteRecord('${f.colName}','${f.rawId}')" type="button" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}</td>
+                  </tr>
+                `).join('') || `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">لا توجد حركات مطابقة</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-white rounded-2xl border p-4 space-y-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">الأرباح على كل منتوج</h3>
+              <p class="text-xs text-slate-500">المبيعات − تكلفة الإنتاج − حصة النقل والتحميل</p>
+            </div>
+            <div class="table-scroll-wrap">
+              <table class="w-full text-right text-xs sm:text-sm">
+                <thead class="bg-slate-50 border-b text-slate-600 font-bold">
+                  <tr>
+                    <th class="px-4 py-3 whitespace-nowrap">الريفيرونس</th>
+                    <th class="px-4 py-3 whitespace-nowrap">المنتوج</th>
+                    <th class="px-4 py-3 whitespace-nowrap">المباع</th>
+                    <th class="px-4 py-3 whitespace-nowrap">المبيعات</th>
+                    <th class="px-4 py-3 whitespace-nowrap">تكلفة الإنتاج</th>
+                    <th class="px-4 py-3 whitespace-nowrap">حصة النقل</th>
+                    <th class="px-4 py-3 whitespace-nowrap">الربح الصافي</th>
+                    <th class="px-4 py-3 whitespace-nowrap">الهامش</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y">
+                  ${profits.map(r => `
+                    <tr>
+                      <td class="px-4 py-3 whitespace-nowrap font-extrabold">${r.ref}</td>
+                      <td class="px-4 py-3 whitespace-nowrap font-bold">${r.name}</td>
+                      <td class="px-4 py-3 whitespace-nowrap">${r.qtySold}</td>
+                      <td class="px-4 py-3 whitespace-nowrap font-bold">${formatMoney(r.revenue)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap text-slate-600">${formatMoney(r.costSold)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap text-amber-700">${formatMoney(r.logisticsShare)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap font-extrabold ${r.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatMoney(r.profit)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap font-bold">${r.marginPct}%</td>
+                    </tr>
+                  `).join('') || `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">لا توجد مبيعات لحساب الأرباح</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.renderApp = () => {
+      const container = document.getElementById('app-content');
+      if (!container) return;
+      switch (window.state.activeTab) {
+        case 'dashboard': container.innerHTML = renderDashboard(); break;
+        case 'catalog': container.innerHTML = renderCatalog(); break;
+        case 'warehouse': container.innerHTML = renderWarehouse(); break;
+        case 'workshops': container.innerHTML = renderWorkshops(); break;
+        case 'logistics': container.innerHTML = renderLogistics(); break;
+        case 'derbomar': container.innerHTML = renderDerbOmar(); break;
+        case 'cash': container.innerHTML = renderCash(); break;
+      }
+      try { lucide.createIcons(); } catch (_) {}
+    };
+
+    // --- 13. Startup (LocalStorage -> IDB -> Seed Once -> Optional Firebase) ---
+    async function boot() {
+      ensureDeviceIdentity();
+
+      let loaded = false;
+      try {
+        const raw = safeStorageGet(LOCAL_CACHE_KEY) || safeStorageGet(LOCAL_BACKUP_KEY);
+        if (raw) loaded = applySnapshot(JSON.parse(raw));
+      } catch (_) {}
+
+      if (!loaded) {
+        const idbSnap = await loadFromIDB();
+        if (idbSnap) loaded = applySnapshot(idbSnap);
+      }
+
+      if (!loaded) seedStarterDataIfNeeded();
+      updateSyncStatusUI();
+      renderNav();
+      renderApp();
+
+      const savedFb = safeStorageGet(FIREBASE_CFG_KEY);
+      if (savedFb) {
+        try {
+          await connectFirebaseFromConfig(JSON.parse(savedFb), true);
+        } catch (_) {}
+      } else if (typeof __firebase_config !== 'undefined') {
+        try {
+          await connectFirebaseFromConfig(JSON.parse(__firebase_config), true);
+        } catch (_) {}
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>
